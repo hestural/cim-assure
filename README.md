@@ -1,18 +1,44 @@
 # CIM Assure
 
-Team workspace for the CIM Assure capstone project.
+Incremental modernization of the supplied CIM Assure v2.177.2 evaluation build for the capstone project.
 
-## Current status
+## Repository layout
 
-Repository preparation only. Application implementation has not started in this repository, and the sponsor baseline has not been imported here.
+| Folder | Purpose |
+| --- | --- |
+| `baseline/` | Unmodified supplied application, provenance, and SHA-256 |
+| `src/` | Working application: HTML shell, stylesheet, main script, and extracted findings filter |
+| `tests/` | Baseline integrity, source extraction, and findings-filter regression checks |
+| `docs/` | Sprint checklist, change notes, and browser smoke-test steps |
 
-## Proposed initial scope
+## Run locally
 
-Focus on the existing Load-to-Report workflow with RDF/XML and SHACL. Select one small improvement after reproducing the baseline and reviewing the team's scope. Broader modernization remains a proposal, not a commitment.
+From the repository root, with Python 3 installed:
 
-## Getting started
+```sh
+python -m http.server 8766 --bind 127.0.0.1
+```
 
-Local application setup instructions will be added after the source version, dependencies, and startup procedure have been verified. No build or test commands are defined yet.
+Open [the working application](http://127.0.0.1:8766/src/) or [the original baseline](http://127.0.0.1:8766/baseline/cim-assure-eval.html). Stop the server with Ctrl+C. Keep the server bound to loopback for local development.
+
+No package installation or build step is needed. The baseline's external Leaflet, proj4, and Lucide CDN dependencies remain, so this is not a newly verified offline distribution. Use HTTP for consistent browser behavior.
+
+## Check changes
+
+With Node.js 22 or newer:
+
+```sh
+npm run check
+npm test
+```
+
+Tests use Node's built-in runner and have no npm dependencies. GitHub Actions runs the same commands on pushes and pull requests.
+
+## First modernization
+
+The original single HTML file is preserved under `baseline/`. In `src/`, the stylesheet and main application script are separate files; findings filtering is extracted behind an explicit interface and tested against the original. Search now reads updated finding values without mutating findings with a cached search string. The validation engine, RDF worker, rule packs, evaluation checks, and visual design are preserved.
+
+See [modernization notes](docs/modernization.md) and the [reproducible smoke test](docs/smoke-test.md). This is an initial modularization, not a full framework migration or a completed production release.
 
 ## Team workflow
 
@@ -24,6 +50,6 @@ See the [starting checklist](docs/sprint-2-start.md) for the proposed first mile
 
 ## Materials
 
-Add only project materials selected for this repository. Keep personal resumes, signatures, local working drafts, credentials, and generated document previews out of commits. Import sponsor code and datasets only when their sharing permissions are established.
+The supplied application is proprietary to Surveying And Mapping, LLC (SAM). Its original evaluation notice and December 31, 2026 expiry are retained. Keep personal resumes, signatures, credentials, and generated working drafts out of commits.
 
 No open-source license has been selected; this repository does not grant a license to sponsor materials.
