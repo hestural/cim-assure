@@ -17,4 +17,4 @@ Proposed milestone: make the existing workflow reproducible and choose one bound
 - [ ] Select one small improvement with a named owner, reviewer, and observable acceptance criteria.
 - [ ] Confirm it fits the remaining sprint capacity before implementation.
 Possible candidates, pending baseline review: clearer file-load feedback, one findings filter, or a clearer findings-detail view. These are alternatives, not a commitment to deliver all three.
-Application coding is currently on hold at the project lead's request.
+The project lead authorized an initial modernization: preserve the supplied application in `baseline/` and develop in `src/`. The first change extracts styles, the application script, and findings filtering; see [modernization notes](modernization.md). Team review and broader baseline acceptance remain pending.

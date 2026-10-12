@@ -1,0 +1,1313 @@
+<!doctype html>
+<!--
+  CIM Assure — network-model data quality & readiness workbench
+  Copyright (c) 2026 Surveying And Mapping, LLC (SAM). All rights reserved.
+
+  This software is proprietary to Surveying And Mapping, LLC (sam.biz).
+  It is licensed, not sold. Use is subject to a written license agreement with
+  SAM; copying, modification, redistribution, or disclosure of this file, in
+  whole or in part, without SAM's prior written consent is prohibited.
+  See the LICENSE file in the source repository, or contact sam.biz.
+
+  EVALUATION BUILD: Evaluation copy for CIS graduate project. Provided under the evaluation terms agreed with SAM; not for redistribution. Expires 2026-12-31.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="author" content="Surveying And Mapping, LLC (SAM) — sam.biz">
+  <meta name="copyright" content="© 2026 Surveying And Mapping, LLC. All rights reserved.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://unpkg.com; font-src 'self' data:; img-src 'self' data: https://unpkg.com https://server.arcgisonline.com; connect-src 'self' http://localhost:* http://127.0.0.1:* https://localhost:*; worker-src 'self' blob:; object-src 'none'; base-uri 'none'">
+  <title>CIM Assure — Trust your network model</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAzMiAzMic+PHJlY3Qgd2lkdGg9JzMyJyBoZWlnaHQ9JzMyJyByeD0nNycgZmlsbD0nIzVmYjM4OScvPjxwYXRoIGQ9J005IDE3bDUgNSA5LTExJyBmaWxsPSdub25lJyBzdHJva2U9JyNmZmZmZmYnIHN0cm9rZS13aWR0aD0nMy40JyBzdHJva2UtbGluZWNhcD0ncm91bmQnIHN0cm9rZS1saW5lam9pbj0ncm91bmQnLz48L3N2Zz4=">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="anonymous" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="anonymous" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH"></script>
+  <script src="https://cdn.jsdelivr.net/npm/proj4@2.11.0/dist/proj4.js" crossorigin="anonymous" integrity="sha384-BIsA8GBrihzaRmijjpqTCihj8D5Vox3hyBFg9sJiTGAEOv6KusZ8QOCKbTFEAfhm"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" crossorigin="anonymous" integrity="sha384-ieG+IKD0d/ZPXyCBTMVAbqsQdns8QGJR/e26WMw7M4fkaI/rHcS/YIoi+ah9WGge"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="authOverlay" class="modal auth-overlay" hidden>
+    <div class="modal-backdrop"></div>
+    <div class="modal-card">
+      <div class="modal-body">
+        <div class="auth-brand"><h1>CIM <span id="authTitleAccent">Assure</span></h1></div>
+        <form id="authLoginForm" class="auth-form" novalidate>
+          <h2>Who's using this?</h2>
+          <label for="authLoginName">Full name</label>
+          <input id="authLoginName" type="text" autocomplete="name" required>
+          <label for="authLoginEmail">Work email</label>
+          <input id="authLoginEmail" type="email" autocomplete="email" placeholder="you@company.com" required>
+          <div id="authLoginError" class="parse-error" hidden role="alert"></div>
+          <div id="authLoginSuccess" class="auth-success" hidden></div>
+          <button type="submit" class="primary">Continue</button>
+        </form>
+        <p class="auth-note">This is <strong>not a login and not a security control</strong>. Your
+          name and work email are kept only in this browser, to label the session and to pick this
+          browser's default customer profile (logo, map location) from the email's domain. Nothing is
+          sent anywhere and no password is stored. Access to the application itself is governed by
+          your file-system permissions, or by whatever authentication sits in front of the server it
+          is published from.</p>
+      </div>
+    </div>
+  </div>
+  <header>
+    <div class="brand-block">
+      <img id="brandLogo" class="brand-logo" alt="" hidden>
+      <div>
+        <h1 id="appTitle">CIM <span id="appTitleAccent">Assure</span></h1>
+        <div class="tagline" id="appTagline">Trust your network model</div>
+        <div class="brand-customer" id="brandCustomer" hidden></div>
+      </div>
+    </div>
+    <div class="file-name"><span class="file-chip"><span class="fc-k">Data</span><span class="fc-v empty-name" id="dataFileName">No file loaded</span></span><span class="file-chip schema" hidden><span class="fc-k">Schema</span><span class="fc-v" id="xsdFileName" hidden></span></span><span class="file-chip schema" hidden><span class="fc-k">Schema</span><span class="fc-v" id="rdfSchemaFileName" hidden></span></span><span class="file-chip schema" hidden><span class="fc-k">Schema</span><span class="fc-v" id="jsonSchemaFileName" hidden></span></span></div>
+    <span id="logFileName" class="log-status" hidden></span>
+    <div class="spacer"></div>
+    <label class="upload" style="display:none"><button class="import-btn" type="button">Open data&hellip;</button>
+      <input id="dataFile" type="file" multiple accept=".rdf,.xml,.ttl,.turtle,.nt,.jsonld,.json,.geojson,.esrijson,.csv,.tsv,.mdb,.accdb,.olr,text/*"></label>
+    <label class="upload" id="openSchemaWrap" style="display:none" title="Open a schema file — XSD, RDF/OWL, JSON Schema, or SQL DDL; the format is detected automatically. Browse it in the Schema view."><button class="import-btn ghost" type="button">Open schema&hellip;</button>
+      <input id="schemaFile" type="file" multiple accept=".xsd,.rdf,.ttl,.turtle,.owl,.xml,.nt,.jsonld,.json,.sql,.ddl,text/*"></label>
+    <label class="upload" id="logUpload" hidden style="display:none" title="Import an ArcFM Network Adapter (NA) export log to fold its transform findings into the findings list"><button class="import-btn ghost" type="button">Import NA log&hellip;</button>
+      <input id="logFile" type="file" accept=".txt,.log,text/*"></label>
+    <div class="settings-wrap">
+      <button class="icon-btn" id="openBtn" type="button" title="Open data or schema" aria-label="Open data or schema" aria-haspopup="menu" aria-expanded="false"><i data-lucide="folder-open"></i></button>
+      <div class="settings-menu" id="openMenu" role="menu" hidden>
+        <div class="settings-h">Open</div>
+        <button class="settings-item" type="button" role="menuitem" data-open="data" title="Open a grid data file — RDF/XML, Turtle, JSON-LD, CIM XML, CSV/JSON or GeoJSON/Esri JSON"><i data-lucide="file-input"></i> Grid data&hellip;</button>
+        <button class="settings-item" type="button" role="menuitem" data-open="schema" title="Open a schema file — XSD, RDF/OWL, JSON Schema or SQL DDL; the format is detected automatically"><i data-lucide="file-code"></i> Schema&hellip;</button>
+        <button class="settings-item" type="button" role="menuitem" data-open="log" id="openMenuLog" hidden title="Import an ArcFM Network Adapter export log to fold its transform findings into the findings list"><i data-lucide="file-text"></i> Network Adapter log&hellip;</button>
+      </div>
+    </div>
+    <button class="icon-btn" id="clearBtn" type="button" title="Clear session — remove loaded data, rules and results" aria-label="Clear session"><i data-lucide="eraser"></i></button>
+    <button class="icon-btn" id="activityBtn" type="button" title="Activity log — what you've changed this session" aria-label="Activity log"><i data-lucide="history"></i></button>
+    <span id="authHeaderUser" class="auth-header-user" hidden></span>
+    <button class="icon-btn" id="authLogoutBtn" type="button" title="Log out" aria-label="Log out" hidden><i data-lucide="log-out"></i></button>
+    <div class="settings-wrap">
+      <button class="icon-btn" id="settingsBtn" type="button" title="Settings" aria-label="Settings"><i data-lucide="settings"></i></button>
+    </div>
+    <button class="icon-btn" id="helpBtn" type="button" title="Help" aria-label="Help"><i data-lucide="circle-help"></i></button>
+  </header>
+  <div id="helpModal" class="modal" hidden>
+    <div class="modal-backdrop" id="helpBackdrop"></div>
+    <div class="modal-card">
+      <div class="modal-head"><h2>CIM Assure — Help</h2>
+        <button class="icon-btn" id="helpClose" type="button" aria-label="Close"><i data-lucide="x"></i></button></div>
+      <div class="modal-body">
+        <p class="help-p"><strong>CIM Assure</strong> helps utility teams get network-model data <strong>ready for a target system</strong>. You <strong>understand</strong> the model, <strong>validate</strong> it, <strong>profile its data quality</strong>, and produce a <strong>readiness assessment and remediation plan</strong> &mdash; all <strong>entirely in your browser</strong>; nothing is uploaded or stored on a server.</p>
+        <p class="help-p">Validation is one pillar, in two layers: <strong>conformance</strong> &mdash; does the file parse and conform to its schema / CIM profile? &mdash; and <strong>fitness for purpose</strong> &mdash; does it satisfy the rules of the system you&rsquo;re feeding (e.g. an ingestion target)? On top of that, the <strong>Data analysis</strong> and <strong>Readiness</strong> tools assess data quality against a maturity framework <em>whether or not</em> any rules are loaded, and the <strong>Action Plan</strong> turns everything into prioritized next steps.</p>
+        <p class="help-p">It reads four kinds of data, auto-detected from the file (or set under <em>Settings &rarr; General</em>):</p>
+        <ul class="help-l">
+          <li><strong>RDF</strong> (RDF/XML, Turtle, N-Triples, JSON-LD) &mdash; optionally validated against <strong>SHACL</strong> shapes.</li>
+          <li><strong>XML</strong> &mdash; optionally validated against an <strong>XSD</strong> (structure, datatypes, enumerations, ID/IDREF) and <strong>ISO Schematron</strong> business rules.</li>
+          <li><strong>CSV</strong> and <strong>JSON</strong> &mdash; tabular data, profiled for quality (no rule language applies).</li>
+        </ul>
+        <h3>The flow</h3>
+        <ol class="help-l">
+          <li><strong>Open data&hellip;</strong> (on the <strong>Overview</strong> tab &mdash; the session hub you land on) &mdash; load the file, or drop it on the page. The mode is detected automatically, and the app opens on the most useful view. Overview also shows what&rsquo;s loaded, headline numbers, and where to go next.</li>
+          <li><strong>Explore</strong> to understand the model &mdash; Graph/Tree/Browse, Map, Schematic, and <strong>Explain</strong> (&ldquo;how is X modeled?&rdquo;).</li>
+          <li><strong>Validate</strong> (optional) &mdash; load a schema via <strong>Open schema&hellip;</strong> (XSD, RDF/OWL, JSON Schema, or a SQL DDL script) and/or rule packs from <em>Validate &rarr; Library</em>. Validation runs automatically once data and rules are present.</li>
+          <li><strong>Assess</strong> &mdash; read the <strong>Data analysis</strong>, <strong>Action Plan</strong> and <strong>Readiness</strong> tabs. These work even with no rules loaded, and are the whole workflow for CSV/JSON.</li>
+        </ol>
+        <p class="help-p">Opened rule files are saved in this browser (listed under <em>Library &rarr; Saved rule files</em>). <strong>Clear</strong> resets data, rules and results; each visit starts fresh.</p>
+        <h3>Explore &mdash; data views</h3>
+        <p class="help-p">The <strong>Explore</strong> tab shows the loaded model in whichever views fit it: <em>Graph</em> (RDF node-link <strong>Diagram</strong> or <strong>Cards</strong>), <em>Tree</em> (XML), <em>Browse</em> (a class/table &rarr; instance table, all modes), <em>Map</em>, and <em>Source</em>. Model-dependent views appear when supported: <strong>Schematic</strong> (substation one-lines, CGMES topology, and bus-branch power flow with a load-flow overlay), <strong>Schema</strong> (a class-model navigator &mdash; XSD, RDF/OWL, or JSON Schema), <strong>Hierarchy</strong> (CIM containment for non-spatial models; mapped models use Map Contents), and <strong>PSLF Mapping</strong> (bus-branch models).</p>
+        <p class="help-p">The <strong>Map</strong> plots PositionPoint / lat&ndash;long / WKT coordinates on an Esri basemap (Satellite / Streets / None) with feeder-style symbology, phase colors, a collapsible legend with filters, a Contents hierarchy, and validation findings overlaid as severity halos. Common CRSs are auto-detected; the fallback CRS is set in <em>Settings</em>. Very large networks stay visible at any zoom &mdash; zoomed out, the network's conductors and sparse devices draw as one fast canvas with the circuit head clearly marked, and the busiest equipment layers appear as you zoom in; zooming in further switches to interactive equipment symbols.</p>
+        <p class="help-p"><strong>Explain</strong> (the &#10022; button) answers &ldquo;how is X modeled?&rdquo; from the loaded data &mdash; attributes, relationships and sample values for RDF/XML, or a table&rsquo;s columns and reference columns for CSV/JSON. With AI Assist connected, answers come back conversational; otherwise they&rsquo;re built locally.</p>
+        <h3>Validation</h3>
+        <ul class="help-l">
+          <li><strong>Library</strong> &mdash; one list of every loadable rule source: a category&rsquo;s curated packs (with a <em>&#9733; Everything</em> row), your imported packs, and saved rule files. <strong>Use</strong> loads; using more <em>adds</em> them (already-loaded packs show <em>&#10003; active</em>). The <strong>Active rules</strong> strip shows what&rsquo;s running and why it loaded.</li>
+          <li><strong>Author</strong> &mdash; describe a rule in plain language (a built-in heuristic, not a model) or fill the form; the generated SHACL/Schematron is added and validated.</li>
+          <li><strong>Rules</strong> &mdash; every applied rule has a checkbox; untick to skip, then <strong>Apply</strong> to re-run (changes stage until applied). Click a rule&rsquo;s title to rename it.</li>
+        </ul>
+        <h3>Results</h3>
+        <p class="help-p">The results panel has four tabs:</p>
+        <ul class="help-l">
+          <li><strong>Findings</strong> &mdash; every issue, badged <span class="kind-badge structure">XSD</span> (structure) or <span class="kind-badge rule">Rule</span> (business rule). Filter by severity/type; click a finding to jump to its <em>Source</em> line or <em>Map</em> feature; group by rule; and step through with <strong>&#9664;&#9654;</strong> (keys <kbd>n</kbd>/<kbd>p</kbd>). A <strong>Root causes</strong> summary clusters findings so you fix the biggest first.</li>
+          <li><strong>Data analysis</strong> &mdash; profiles every class &times; property (fill, nulls/placeholders, distinct, numeric stats), plus value-quality checks (format mismatches, statistical outliers, constant / candidate-key columns), referential integrity (broken references, duplicate ids), connectivity islands, and schema conformance. Useful even before any rules load. Click a property to drill in; export CSV/JSON. You can <strong>exclude</strong> noisy classes/properties (e.g. PositionPoint) from analysis.</li>
+          <li><strong>Action Plan</strong> &mdash; a tier-ranked (blocker &rarr; low) remediation list across findings and data quality, each with why/how and a jump to the evidence.</li>
+          <li><strong>Readiness</strong> &mdash; a data-readiness scorecard: six data-quality dimensions (Completeness, Validity, Consistency, Accuracy, Uniqueness, Integrity) scored 0&ndash;100 and mapped to a maturity level, weighted into an overall verdict against a target you set. Export it as a branded HTML report, CSV or JSON.</li>
+        </ul>
+        <h3>AI Assist (optional)</h3>
+        <p class="help-p"><strong>Off by default.</strong> Under <em>Settings &rarr; AI Assist</em> you can connect a <strong>local or on-prem</strong> LLM (any OpenAI-compatible endpoint &mdash; e.g. Ollama). It powers conversational Explain answers, rule drafting, and tailored briefings on the Action Plan and Data-analysis tabs. When on, your question and a small slice of the model are sent only to the endpoint you configure &mdash; the app&rsquo;s security policy allows loopback (localhost) by default and blocks public cloud hosts. Nothing else leaves your browser.</p>
+        <h3>Configuring Ollama</h3>
+        <p class="help-p"><strong>Ollama</strong> (<code>ollama.com</code>) is the simplest way to run a local model for AI Assist. On Windows, <strong>double-click <code>start-with-ai.cmd</code></strong> (or run <code>pwsh ./start-with-ai.ps1</code>) &mdash; it checks Ollama, pulls a model, serves the app with the right origin, and opens it; then just enable AI Assist in <em>Settings</em> (step&nbsp;4). To set it up by hand:</p>
+        <ol class="help-l">
+          <li><strong>Pull a model that fits your GPU</strong> &mdash; e.g. <code>ollama pull gemma3:4b</code>. Small models (1&ndash;4B) answer in seconds; a model larger than your GPU&rsquo;s VRAM falls back to the CPU and can be very slow, so match the model to your hardware. <code>ollama list</code> shows what&rsquo;s installed.</li>
+          <li><strong>Ollama serves a local API</strong> at <code>http://localhost:11434</code> (it starts with the app, or run <code>ollama serve</code>).</li>
+          <li><strong>Open CIM Assure from a web address</strong>, not as a file &mdash; e.g. run <code>pwsh ./serve-app.ps1</code> and open <code>http://localhost:8761</code>. (Opening the <code>.html</code> file directly can make Ollama refuse the request.)</li>
+          <li><strong>In <em>Settings &rarr; AI Assist</em></strong>: tick <em>Enable AI Assist</em>; set <strong>Endpoint URL</strong> to <code>http://localhost:11434/v1/chat/completions</code>; set <strong>Model</strong> to the exact tag from <code>ollama list</code> (e.g. <code>gemma3:4b</code>); leave <strong>API key</strong> blank. Click <strong>Test connection</strong> &mdash; it should report <em>Connected&nbsp;&#10003;</em>.</li>
+        </ol>
+        <p class="help-p">The first request after Ollama has been idle loads the model into memory, so it&rsquo;s slower; later answers are quick. If <em>Test connection</em> fails while <code>ollama list</code> shows the model, it&rsquo;s almost always the exact model tag (case- and spelling-sensitive), or Ollama blocking the page&rsquo;s origin &mdash; then start Ollama with the environment variable <code>OLLAMA_ORIGINS</code> set to your app URL (e.g. <code>http://localhost:8761</code>). The <code>start-with-ai.ps1</code> script sets this automatically.</p>
+        <h3>Settings &amp; customer profile</h3>
+        <p class="help-p">The <strong>gear</strong> opens one Settings dialog. <em>App</em> holds <strong>General</strong> (validation mode and shared-resource quick links) and <strong>AI Assist</strong>. <em>Customer profile</em> white-labels the app for a customer &mdash; product/customer name, logo, tagline, default map location &amp; CRS, a source adapter, default rule categories, data-analysis exclusions, the readiness rubric, and which data-view tabs to show. The SAM default profile ships; any other profile is created and saved from this dialog. With the <strong>ArcFM Network Adapter</strong> source adapter picked, an <em>Import NA log</em> control appears and its transform findings fold into the report &mdash; and, with the adapter&rsquo;s mapping config loaded, say whether a fix belongs in the source data or that config (click a finding&rsquo;s <strong>Log</strong> badge). Saved in this browser only; the interface accent stays the same for every customer &mdash; identity comes through the logo.</p>
+        <h3>SHACL coverage</h3>
+        <p class="help-p">Core SHACL &mdash; targets (class/node/subjectsOf/objectsOf), node &amp; property shapes, cardinality, datatype, nodeKind, class, in, value ranges, length, pattern, hasValue, logical (and/or/not/xone), property paths (predicate, inverse, sequence, alternative) and node references. <strong>SPARQL-based constraints (sh:sparql)</strong> are surfaced but <em>not evaluated</em> in-browser &mdash; run those in pySHACL, Apache&nbsp;Jena or TopBraid.</p>
+        <h3>About</h3>
+        <p class="help-p" id="helpAbout"><strong>CIM Assure</strong> is developed by <strong>Surveying And Mapping, LLC (SAM)</strong> &mdash; <a href="https://www.sam.biz" target="_blank" rel="noopener noreferrer">sam.biz</a>. &copy; 2026 Surveying And Mapping, LLC. All rights reserved. This software is proprietary and licensed, not sold; use is subject to a written license agreement with SAM, and copying or redistribution without SAM&rsquo;s written consent is prohibited. Customer-configured builds are licensed solely to that customer for internal use.</p>
+      </div>
+    </div>
+  </div>
+  <div id="activityModal" class="modal" hidden>
+    <div class="modal-backdrop" id="activityBackdrop"></div>
+    <div class="modal-card">
+      <div class="modal-head"><h2>Activity log</h2>
+        <button class="icon-btn" id="activityCloseX" type="button" aria-label="Close"><i data-lucide="x"></i></button></div>
+      <div class="modal-body">
+        <p class="help-p">A chronological record of what you've changed this session &mdash; rule toggles, authored rules, finding triage, generated CIM, and settings. Session-only, like the rest of this app's saved state; it clears when you clear the session. This is separate from the run manifest, which describes the <em>current</em> configuration rather than the history of how you got there.</p>
+        <div class="activity-toolbar">
+          <select id="activityFilter" class="set-sel" title="Filter by category">
+            <option value="">All categories</option>
+            <option value="rules">Rules</option>
+            <option value="triage">Triage</option>
+            <option value="design">Design</option>
+            <option value="settings">Settings</option>
+            <option value="data">Data</option>
+          </select>
+        </div>
+        <div id="activityList" class="activity-list"></div>
+      </div>
+    </div>
+  </div>
+  <div id="brandModal" class="modal" hidden>
+    <div class="modal-backdrop" id="brandBackdrop"></div>
+    <div class="modal-card">
+      <div class="modal-head"><h2>Settings</h2>
+        <button class="icon-btn" id="brandCloseX" type="button" aria-label="Close"><i data-lucide="x"></i></button></div>
+      <div class="modal-body">
+        <p class="help-p brand-intro">App settings and the customer <strong>Profile</strong> in one place. Applied on <em>Apply</em> and saved in this browser; nothing is uploaded.</p>
+        <div class="brand-layout">
+          <nav class="brand-nav" id="brandNav" role="tablist" aria-label="Settings sections">
+            <div class="bnav-grp">App</div>
+            <button type="button" class="bnav active" data-sec="general" role="tab" aria-selected="true">General</button>
+            <button type="button" class="bnav" data-sec="ai" role="tab" aria-selected="false">AI Assist</button>
+            <div class="bnav-grp">Customer profile</div>
+            <button type="button" class="bnav" data-sec="preset" role="tab" aria-selected="false">Preset</button>
+            <button type="button" class="bnav" data-sec="identity" role="tab" aria-selected="false">Identity</button>
+            <button type="button" class="bnav" data-sec="map" role="tab" aria-selected="false">Map &amp; CRS</button>
+            <button type="button" class="bnav" data-sec="rules" role="tab" aria-selected="false">Rules &amp; sources</button>
+            <button type="button" class="bnav" data-sec="analysis" role="tab" aria-selected="false">Data analysis</button>
+            <button type="button" class="bnav" data-sec="views" role="tab" aria-selected="false">Data views</button>
+          </nav>
+          <div class="brand-panels">
+          <section class="bsec active" data-sec="general">
+            <label class="set-lbl" for="modeSel">Validation mode</label>
+            <select id="modeSel" class="set-sel" title="Validation mode">
+              <option value="auto">Auto-detect</option>
+              <option value="shacl">RDF + SHACL</option>
+              <option value="xml">XML + XSD/Schematron</option>
+              <option value="csv">CSV (profile only)</option>
+              <option value="json">JSON (profile only)</option>
+            </select>
+            <div class="brand-hint" style="margin-top:6px">How loaded files are validated. <strong>Auto-detect</strong> picks RDF/SHACL or XML/XSD from the file; the others force a mode (CSV/JSON are profile-only).</div>
+            <div class="settings-sep" id="resSep" hidden></div>
+            <div class="settings-h" id="resHead" hidden><label>Resource locations</label></div>
+            <div id="resLinks"></div>
+          </section>
+          <section class="bsec" data-sec="ai">
+            <p class="help-p" style="margin-top:0">Connect a <b>local or on-prem</b> LLM (any OpenAI-compatible endpoint &mdash; e.g. Ollama, or an internal gateway) to answer model questions, draft rules, and write the readiness / data-analysis briefings. <b>Off by default.</b> When on, your question and a small slice of the loaded model are sent to the endpoint you configure &mdash; so point it only at a server you trust. Nothing goes anywhere else, and these settings stay in this browser.</p>
+            <label class="ai-enable"><input type="checkbox" id="aiOn"> Enable AI Assist</label>
+            <div class="brand-form">
+              <label for="aiEndpoint">Endpoint URL</label>
+              <input id="aiEndpoint" type="text" placeholder="http://localhost:11434/v1/chat/completions" spellcheck="false">
+              <label for="aiModel">Model</label>
+              <input id="aiModel" type="text" placeholder="llama3.1" style="max-width:240px" spellcheck="false">
+              <label for="aiKey">API key <span class="brand-hint" style="grid-column:auto;margin:0">optional &mdash; only if your gateway requires one</span></label>
+              <input id="aiKey" type="password" autocomplete="off" placeholder="leave blank for local Ollama" spellcheck="false">
+            </div>
+            <div class="ai-note">Out of the box the app's security policy allows <code>http(s)://localhost</code> only. To reach an on-prem gateway on another host, add its origin to the <code>connect-src</code> line of the page's Content-Security-Policy. Public cloud LLM hosts are intentionally not allowed.</div>
+            <div class="ai-test-row"><button type="button" id="aiTest">Test connection</button> <span id="aiTestStatus" class="ai-status"></span></div>
+          </section>
+          <section class="bsec" data-sec="preset">
+            <p class="brand-hint" style="margin-top:0">Pick a customer to load its identity, map home, CRS and adapter into the form &mdash; then fine-tune in the other sections and <strong>Apply</strong>. Choosing a preset doesn&rsquo;t apply it on its own.</p>
+            <div class="brand-presets" id="brandPresets" role="radiogroup" aria-label="Customer presets"></div>
+            <div class="brand-preset-hint" id="brandPresetHint" hidden></div>
+          </section>
+          <section class="bsec brand-form" data-sec="identity">
+            <label for="brandProduct">Product name</label>
+            <div class="row-2"><input id="brandProduct" type="text" placeholder="CIM" style="max-width:180px"><input id="brandProductAccent" type="text" placeholder="Assure" style="max-width:180px"><span class="brand-hint" style="grid-column:auto;margin:0">Two words &mdash; the second is accented.</span></div>
+            <label for="brandTagline">Tagline</label>
+            <input id="brandTagline" type="text" placeholder="Trust your network model">
+            <label for="brandCustomerIn">Customer name</label>
+            <input id="brandCustomerIn" type="text" placeholder="e.g. a utility (optional)">
+            <label>Logo</label>
+            <div class="brand-logo-row">
+              <img id="brandLogoPreview" class="brand-logo-preview" alt="Logo preview" hidden>
+              <label class="upload"><button type="button" class="import-btn" id="brandLogoPick">Choose image&hellip;</button>
+                <input id="brandLogoFile" type="file" accept="image/png,image/jpeg,image/svg+xml,image/gif,image/webp" hidden></label>
+              <button type="button" id="brandLogoClear" hidden>Remove</button>
+            </div>
+            <div class="brand-hint">PNG, SVG, JPG or GIF, ideally &le; 200&nbsp;KB. Stored locally in this browser.</div>
+          </section>
+          <section class="bsec brand-form" data-sec="map">
+          <label for="brandCrs">Default coordinate system</label>
+          <div class="row-2"><select id="brandCrs">
+              <option value="2263">NY State Plane — Long Island (EPSG:2263, ft)</option>
+              <option value="2229">CA State Plane — Zone V / LA (EPSG:2229, ft)</option>
+              <option value="2815">MO State Plane — East / St. Louis (EPSG:2815, m)</option>
+              <option value="2236">FL State Plane — East / Jacksonville (EPSG:2236, ft)</option>
+              <option value="28354">GDA94 / MGA Zone 54 — South Australia (EPSG:28354, m)</option>
+              <option value="2926">WA State Plane — North / Seattle (EPSG:2926, ft)</option>
+              <option value="2831">NY State Plane — East (EPSG:2831, m)</option>
+              <option value="26918">UTM Zone 18N (EPSG:26918, m)</option>
+              <option value="3857">Web Mercator (EPSG:3857)</option>
+              <option value="4326">WGS84 lon/lat (EPSG:4326)</option>
+            </select></div>
+          <div class="brand-hint">The <strong>coordinate reference system (CRS)</strong> the map uses to place a file's X/Y coordinates on the globe &mdash; pick the projection your source data is in. Used only as a fallback, when the data (or its GL/geographic profile) doesn't declare its own CRS. CIM network exports commonly use a regional <em>State Plane</em> zone; lat/long data is <em>WGS84 (EPSG:4326)</em>.</div>
+          <label for="brandLat">Map home</label>
+          <div class="row-2">
+            <input id="brandLat" type="number" step="0.0001" placeholder="Lat" style="max-width:120px">
+            <input id="brandLon" type="number" step="0.0001" placeholder="Lon" style="max-width:120px">
+            <input id="brandZoom" type="number" min="1" max="19" step="1" placeholder="Zoom" style="max-width:80px">
+            <span class="brand-hint" style="grid-column:auto;margin:0">Default map center.</span>
+          </div>
+          </section>
+          <section class="bsec brand-form" data-sec="rules">
+            <label for="brandAdapter">Source adapter</label>
+            <div class="row-2"><select id="brandAdapter">
+                <option value="">None</option>
+                <option value="arcfm">ArcFM Network Adapter</option>
+              </select><span class="brand-hint" style="grid-column:auto;margin:0">Enables importing that adapter's CIM export log.</span></div>
+            <label id="brandNaCfgLabel">NA config</label>
+            <div class="brand-logo-row" id="brandNaCfgRow">
+              <span id="brandNaCfgName" class="brand-hint" style="grid-column:auto;margin:0">None loaded</span>
+              <label class="upload"><button type="button" class="import-btn" id="brandNaCfgPick">Choose file&hellip;</button>
+                <input id="brandNaCfgFile" type="file" accept=".xml,text/xml,application/xml" hidden></label>
+              <button type="button" id="brandNaCfgClear" hidden>Remove</button>
+            </div>
+            <div class="brand-hint" id="brandNaCfgHint">The Network Adapter's mapping configuration (XML). Log findings can then say whether a fix belongs in the source data or in this config. Stored locally in this browser.</div>
+            <label>Default rules</label>
+            <div class="brand-cats" id="brandDefaultCats" role="group" aria-label="Default rule categories"></div>
+            <div class="brand-hint">Rule categories auto-loaded for an opened file when nothing more specific matches (no remembered rules for the file, and no category matching its schema namespace). Tick one or more &mdash; their packs load together.</div>
+            <label for="brandCimVersion">Base CIM model</label>
+            <div class="row-2"><select id="brandCimVersion"></select><span class="brand-hint" style="grid-column:auto;margin:0">Default semantic model/profile set that new models extend in <strong>Design</strong>. Enterprise CIM and CGMES remain distinct bases even when they share the CIM100 namespace. A loaded vocabulary is authoritative.</span></div>
+            <label>File locations</label>
+            <div class="brand-locs">
+              <label class="bl-row"><span class="bl-k">Sample data</span><input id="brandLocSample" type="text" placeholder="SharePoint link or directory path"></label>
+              <label class="bl-row"><span class="bl-k">Rules</span><input id="brandLocRules" type="text" placeholder="SharePoint link or directory path"></label>
+              <label class="bl-row"><span class="bl-k">Schemas</span><input id="brandLocSchema" type="text" placeholder="SharePoint link or directory path (CIM RDFS / XSD / JSON Schema)"></label>
+            </div>
+            <div class="brand-hint">Where the team keeps shared <strong>Sample data</strong>, <strong>Rules</strong> and target <strong>Schemas</strong> (the CIM RDFS/OWL, XSD or JSON Schema you validate/map against) &mdash; a SharePoint URL or a network/local directory. Shown as quick links in <em>Settings</em>. When <strong>Rules</strong> is a <em>local/network directory</em> (and the browser supports it), exporting a rule pack saves straight into it &mdash; you pick the folder once. A SharePoint URL can't be written to from the browser, so those exports download normally. The <strong>Schemas</strong> link is a pointer for discovery &mdash; you still load a file through <strong>Open schema&hellip;</strong> (which remembers the last folder). Stored locally in this browser.</div>
+          </section>
+          <section class="bsec brand-form" data-sec="analysis">
+            <label for="brandDqExclude">Exclude from data analysis</label>
+            <textarea id="brandDqExclude" rows="2" spellcheck="false" placeholder="PositionPoint, Location.PositionPoint — one per line or comma-separated"></textarea>
+            <div class="brand-hint">Class or property names to omit from the <strong>Data-analysis</strong> dashboard, <strong>Action Plan</strong> and <strong>AI briefings</strong> &mdash; not from Browse or Source. A bare name (e.g. <code>PositionPoint</code>) drops that class and any property of that name; <code>Class.property</code> targets one property. You can also click <em>Exclude</em> on any property in the dashboard drill-down.</div>
+            <label>Data readiness rubric</label>
+            <div class="brand-rubric">
+              <div class="brand-rubric-top">Default target maturity <select id="brandRdTarget"></select></div>
+              <div class="brand-rubric-grid" id="brandRdGrid"></div>
+            </div>
+            <div class="brand-hint">The maturity framework for the <strong>Readiness</strong> scorecard: a default target level, plus per-dimension <em>weight</em> (in the overall score) and an optional per-dimension <em>target</em> (blank = use the default). Same rubric the scorecard's inline controls edit &mdash; changes here apply everywhere. Stored in this Profile, so a shipped per-customer build carries it.</div>
+          </section>
+          <section class="bsec brand-form" data-sec="views">
+            <label>Top-level tabs</label>
+            <label class="brand-check" style="grid-column:1/-1"><input type="checkbox" id="brandDesignTab"> Show the <strong>Design</strong> tab (Source &rarr; CIM mapping)</label>
+            <div class="brand-hint" style="grid-column:1/-1">The Design tab is the mapping workspace. Untick to hide it for this profile (e.g. deployments that only validate, not author mappings).</div>
+            <label>Data views</label>
+            <div class="brand-tabs" id="brandTabs" role="group" aria-label="Data-view tabs to show"></div>
+            <div class="brand-hint">Untick a view to hide its tab for this profile. Model-dependent views (Tree, Schematic, PSLF Mapping, &hellip;) still appear only when the loaded data supports them; Source is always available.</div>
+          </section>
+          </div>
+        </div>
+        <div class="brand-actions">
+          <button type="button" id="brandReset">Reset to default</button>
+          <div class="spacer"></div>
+          <button type="button" id="brandCancel">Cancel</button>
+          <button type="button" id="brandApply" class="primary">Apply</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="aiPromptModal" class="modal" hidden>
+    <div class="modal-backdrop" id="aiPromptBackdrop"></div>
+    <div class="modal-card">
+      <div class="modal-head"><h2>AI Assist Prompt</h2>
+        <button class="icon-btn" id="aiPromptCloseX" type="button" aria-label="Close"><i data-lucide="x"></i></button></div>
+      <div class="modal-body">
+        <p class="help-p">Review this prompt, then open your approved AI tool. The prompt is copied to your clipboard first; browsers do not allow this page to paste into another AI site automatically.</p>
+        <textarea id="aiPromptText" class="ai-prompt-text" spellcheck="false"></textarea>
+        <div class="ai-dest-row">
+          <label class="lib-field">Ask AI<select id="aiPromptDest">
+            <option value="chatgpt">ChatGPT</option>
+            <option value="copilot">Microsoft Copilot</option>
+            <option value="gemini">Gemini</option>
+            <option value="claude">Claude</option>
+            <option value="perplexity">Perplexity</option>
+            <option value="company">Company AI page</option>
+          </select></label>
+          <label class="lib-field ai-company-url" id="aiCompanyWrap" hidden>Company AI URL<input id="aiCompanyUrl" type="text" placeholder="https://your-company-ai.example.com" spellcheck="false"></label>
+        </div>
+        <div class="brand-actions">
+          <span id="aiPromptStatus" class="ai-prompt-status"></span>
+          <button type="button" id="aiPromptClose">Close</button>
+          <button type="button" id="aiPromptCopy" title="Copy prompt"><i data-lucide="copy"></i> Copy prompt</button>
+          <button type="button" id="aiPromptAsk" class="primary">Ask AI</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="arcfmModal" class="modal" hidden>
+    <div class="modal-backdrop" id="arcfmBackdrop"></div>
+    <div class="modal-card">
+      <div class="modal-head"><h2 id="arcfmInfoTitle">Network Adapter finding</h2>
+        <button class="icon-btn" id="arcfmClose" type="button" aria-label="Close"><i data-lucide="x"></i></button></div>
+      <div class="modal-body" id="arcfmInfoBody"></div>
+    </div>
+  </div>
+  <main class="results-hidden">
+    <section class="editors">
+      <div class="tabs" id="editorTabs">
+        <div class="tab active" data-pane="overviewPane" id="overviewTab" data-info="overview">Overview</div>
+        <div class="tab" data-pane="designPane" id="designTab" title="Map a source file to a CIM semantic model">Design</div>
+        <div class="tab" data-pane="dataPane" data-info="explore">Explore</div>
+        <div class="tab" data-pane="rulesPane" data-info="validate">Validate</div>
+        <button id="toggleResults" class="tabs-toggle" type="button" title="Show the validation results panel"><i data-lucide="panel-right-open"></i> Show results</button>
+      </div>
+      <div class="editor-pane active" id="overviewPane">
+        <div id="overviewView" class="ov-host"></div>
+      </div>
+      <div class="editor-pane" id="designPane">
+        <div class="design-head">
+          <h2 class="design-title">Source &rarr; CIM mapping</h2>
+          <p class="design-sub" title="Load the source export via Open data… and the base CIM vocabulary (RDFS/OWL) via Open schema…">Map source classes/tables and fields against a base CIM model, add extensions where needed, then generate the new model and CIM data.</p>
+        </div>
+        <div id="designView"></div>
+      </div>
+      <div class="editor-pane" id="dataPane">
+        <div class="parse-error" id="dataError"></div>
+        <div class="data-toolbar data-toolbar-main">
+          <div class="toolbar-row toolbar-tabs">
+            <div class="view-toggle" id="dataViewToggle">
+              <div class="vt-group">
+                <button class="vt" data-dv="map" type="button" title="Geographic plot — utility symbols, phase colors, voltage-weighted lines">Map</button>
+                <button class="vt" data-dv="schematic" type="button" style="display:none" title="The network as a diagram: the feeder one-line, substation single-lines, CGMES topology and bus-branch power flow">Topology</button>
+                <button class="vt" data-dv="containers" type="button" style="display:none" title="The network's containment hierarchy — utility LNM levels where present, else Substation / VoltageLevel / Line">Hierarchy</button>
+                <button class="vt active" data-dv="graph" type="button" title="Interactive node-link diagram of the objects and what references what, or node cards with attributes and references">Graph</button>
+                <button class="vt" data-dv="tree" type="button" style="display:none" title="Readable, collapsible XML tree">Tree</button>
+                <button class="vt" data-dv="browse" type="button" title="Browse classes and their instances in a sortable table">Browse</button>
+                <button class="vt" data-dv="trend" type="button" style="display:none" title="Time-stamped values plotted over time — the shape of the data, and the outliers a table hides">Trend</button>
+                <button class="vt" data-dv="text" type="button" title="Raw file text with line numbers">Source</button>
+                <button class="vt" data-dv="mapping" type="button" style="display:none" title="PSLF → SCIM field mapping for bus-branch models">PSLF Mapping</button>
+              </div>
+              <div class="vt-group">
+                <button class="vt" data-dv="schema" type="button" style="display:none" title="Class-model navigator — inheritance and content rules">Schema</button>
+                <button class="vt" data-dv="xsd" type="button" style="display:none" title="Loaded XSD schema — summary and source">XSD</button>
+              </div>
+            </div>
+            <div class="view-toggle" id="graphModeToggle" style="display:none" role="group" aria-label="Graph rendering">
+              <button class="vt active" data-gm="diagram" type="button" aria-pressed="true" title="Interactive node-link diagram">Diagram</button>
+              <button class="vt" data-gm="cards" type="button" aria-pressed="false" title="Node cards with attributes and references">Cards</button>
+            </div>
+            <button id="explainBtn" class="ai-btn ai-nav" type="button" style="display:none" aria-pressed="false" title="Ask how something is modeled — e.g. how is a switch modeled"><i data-lucide="sparkles"></i> Explain</button>
+          </div>
+          <div class="toolbar-row toolbar-controls" id="dataControlsRow">
+            <input id="graphSearch" class="graph-search" type="search" placeholder="Search nodes — name, type or value" aria-label="Search nodes by name, type or value">
+            <select id="graphClass" class="graph-class" title="Filter by class"></select>
+            <span class="graph-stats muted" id="graphStats" hidden></span>
+          </div>
+        </div>
+        <div id="srcFilterBar" class="src-filter-bar" hidden></div>
+        <div id="dataSrcWrap" class="src-wrap" hidden>
+          <pre id="dataGutter" class="line-gutter" aria-hidden="true">1</pre>
+          <textarea id="dataText" spellcheck="false" placeholder="Paste or load data"></textarea>
+        </div>
+        <pre id="dataFilteredSrc" class="src-filtered" hidden></pre>
+        <div id="dataMapView" class="map-view" hidden></div>
+        <div id="dataTreeView" class="tree-view" hidden></div>
+        <div id="dataXsdView" class="xsd-view" hidden>
+          <div class="parse-error" id="xsdError"></div>
+          <div class="data-toolbar">
+            <div class="view-toggle" id="xsdToggle">
+              <button class="vt active" data-xv="summary" type="button">Summary</button>
+              <button class="vt" data-xv="source" type="button">Source</button>
+            </div>
+            <span class="graph-stats muted" id="xsdInfo"></span>
+          </div>
+          <div id="xsdSummary" class="xsd-summary"></div>
+          <textarea id="xsdText" spellcheck="false" placeholder="Paste or load an XSD (structure, occurrence, datatypes, enumerations, ID/IDREF)" hidden></textarea>
+          <textarea id="rdfSchemaText" spellcheck="false" hidden></textarea>
+          <textarea id="jsonSchemaText" spellcheck="false" hidden></textarea>
+        </div>
+        <div id="dataSchemaView" class="schema-view" hidden>
+          <div class="schema-bar">
+            <button class="ghost" id="schemaBack" type="button" title="Back to previous type" disabled><i data-lucide="arrow-left"></i> Back</button>
+            <input type="search" id="schemaSearch" placeholder="Search types, terms and definitions…" aria-label="Search schema types, terms and definitions">
+            <label class="schema-toggle"><input type="checkbox" id="schemaXmlOnly" checked> In XML only</label>
+          </div>
+          <div class="vocab-srcs" id="vocabSources" hidden></div>
+          <div class="schema-host">
+            <aside class="schema-list" id="schemaList"></aside>
+            <section class="schema-detail" id="schemaDetail"></section>
+          </div>
+        </div>
+        <div id="dataBrowseView" class="browse-view" hidden></div>
+        <div id="dataTrendView" class="trend-view" hidden></div>
+        <div id="dataSchematicView" class="schematic-view" hidden>
+          <div class="schematic-bar">
+            <div class="view-toggle" id="schematicModeToggle">
+              <button class="vt active" data-sm="single" type="button" title="One substation's internal single-line diagram">Single-line</button>
+              <button class="vt" data-sm="hier" type="button" hidden title="One substation as a containment tree — voltage levels, transformers and equipment as voltage-colored cards">Hierarchy</button>
+              <button class="vt" data-sm="feeder" type="button" hidden title="The circuit as a device one-line — feeder head on the left, load to the right; each card carries what it feeds, TRACE lights it on the map">Feeder one-line</button>
+              <button class="vt" data-sm="overview" type="button" title="The whole network: substations linked by their ties">Network</button>
+            </div>
+            <label class="schematic-sub-lbl" id="schematicSubWrap">Substation <select id="schematicSub" class="graph-class"></select></label>
+            <button class="sch-flow-btn" id="schematicFlow" type="button" style="display:none" title="Overlay solved load-flow values: bus voltage (pu / angle) and generator / load MW">Load flow: off</button>
+            <span class="graph-stats muted" id="schematicInfo"></span>
+          </div>
+          <div class="schematic-body">
+            <div id="schematicToc" class="sch-toc">
+              <div class="toc-head"><span>Contents</span><button id="schTocCollapse" class="toc-hd-btn" type="button" title="Hide contents" aria-label="Hide contents"><i data-lucide="chevrons-left"></i></button></div>
+              <div id="schematicTocBody" class="toc-body"></div>
+            </div>
+            <button id="schTocOpen" class="sch-toc-open" type="button" title="Show contents" aria-label="Show contents"><i data-lucide="chevrons-right"></i></button>
+            <div id="schematicHost" class="schematic-host"></div>
+          </div>
+          <div id="schematicDetail" class="sch-detail" hidden></div>
+        </div>
+        <div id="dataMappingView" class="schema-view" hidden>
+          <div class="schema-bar">
+            <input type="search" id="mappingSearch" class="graph-search" placeholder="Search PSLF fields, SCIM entities, properties, descriptions…" aria-label="Search the PSLF to SCIM mapping">
+            <label class="schema-toggle"><input type="checkbox" id="mappingComments"> Show comments</label>
+            <span class="graph-stats muted" id="mappingInfo"></span>
+          </div>
+          <div class="schema-host">
+            <aside class="schema-list" id="mappingList"></aside>
+            <section class="schema-detail" id="mappingDetail"></section>
+          </div>
+        </div>
+        <div id="dataContainersView" class="ctree-view" hidden>
+          <div class="schema-bar">
+            <input type="search" id="ctreeSearch" class="graph-search" placeholder="Search hierarchy &amp; equipment…" aria-label="Search hierarchy and equipment">
+            <button class="ghost" id="ctreeExpand" type="button">Expand all</button>
+            <button class="ghost" id="ctreeCollapse" type="button">Collapse all</button>
+            <span class="graph-stats muted" id="ctreeInfo"></span>
+          </div>
+          <div id="ctreeHost" class="ctree-host"></div>
+        </div>
+        <div id="dataExplainView" class="explain-view" hidden>
+          <div class="explain-head">
+            <div class="explain-ask">
+              <input type="search" id="explainQuery" class="graph-search" placeholder="Ask how something is modeled — e.g. how is a switch modeled" aria-label="Ask how something is modeled">
+              <button id="explainAsk" class="primary" type="button" title="Answer from the loaded model">Ask</button>
+            </div>
+            <div id="explainChips" class="explain-chips"></div>
+            <div id="explainAiHint" class="explain-ai-hint" hidden>
+              <i data-lucide="sparkles"></i>
+              <span>Connect an AI model for richer, conversational answers.</span>
+              <button type="button" class="ai-hint-setup" id="explainAiSetup">Set up &rarr;</button>
+              <button type="button" class="ai-hint-copy" id="explainAiCopy" title="Prepare a prompt to paste into your own LLM">or copy a prompt</button>
+            </div>
+          </div>
+          <div id="explainAnswer" class="explain-answer"></div>
+        </div>
+        <div id="graphSelBar" class="graph-sel-bar" hidden></div>
+        <div id="dataGraphView" class="graph-view"></div>
+        <div class="pane-foot">
+          <span id="dataInfo"></span>
+        </div>
+      </div>
+      <div class="editor-pane" id="shapesPane">
+        <div class="parse-error" id="shapesError"></div>
+        <div class="data-toolbar"><button class="import-btn" id="shapesPaneOpen" type="button">Open SHACL file&hellip;</button><span class="graph-stats muted">SHACL shapes — paste below or open a file</span></div>
+        <textarea id="shapesText" spellcheck="false" placeholder="Paste or load SHACL"></textarea>
+        <div class="pane-foot">
+          <span id="shapesInfo"></span>
+        </div>
+      </div>
+      <div class="editor-pane" id="schPane">
+        <div class="parse-error" id="schError"></div>
+        <div class="data-toolbar"><button class="import-btn" id="schPaneOpen" type="button">Open Schematron file&hellip;</button><span class="graph-stats muted">Opened files are saved to the Library for next time</span></div>
+        <textarea id="schText" spellcheck="false" placeholder="Paste or load ISO Schematron (assert/report rules; compiled to XSLT and run in the browser)"></textarea>
+        <div class="pane-foot"><span id="schInfo"></span></div>
+      </div>
+      <div class="editor-pane" id="rulesPane">
+        <div class="rules-tabs" id="rulesTabs" role="tablist" aria-label="Rules sections">
+          <button class="rt active" data-rsec="library" type="button" role="tab" aria-selected="true" data-info="library">Library</button>
+          <button class="rt" data-rsec="author" type="button" role="tab" aria-selected="false" data-info="author">Author</button>
+          <button class="rt" data-rsec="manage" type="button" role="tab" aria-selected="false" data-info="rules">Rules <span class="muted" id="rulesCount"></span></button>
+          <button class="rt" data-rsec="categories" type="button" role="tab" aria-selected="false" data-info="categories">Categories</button>
+          <button id="validateBtn" class="primary rules-run" type="button">Validate</button>
+        </div>
+        <div id="ruleProv" class="rule-prov" hidden></div>
+        <div class="rules-scroll">
+          <div class="rsec active" id="rsec-library">
+            <div class="rules-section">
+              <div class="rules-h" id="rulesLibH">CIM rules library</div>
+              <div class="rules-sub">Start from the <strong>target system</strong> you're feeding &mdash; the cards show how well each one fits the model you've loaded, and what it will cost to run. Then <strong>Use</strong> a rule pack, or everything in the target at once. Using more packs <em>adds</em> them; the <strong>Active rules</strong> strip above shows what's running and where it came from.</div>
+              <div id="libTargets" class="lib-targets" role="radiogroup" aria-label="Target system"></div>
+              <div class="lib-controls">
+                <label class="lib-field" id="libVersionWrap" hidden>Category<select id="libVersion"></select></label>
+                <span hidden><select id="librarySelect"></select></span>
+              </div>
+              <div id="libPickBar"></div>
+              <div id="libPackList" class="lib-list"></div>
+              <div id="libApplyHost"></div>
+              <p class="rules-sub" id="libDesc"></p>
+              <details class="lib-rules" id="libRules" open></details>
+              <div class="rule-actions">
+                <button id="libClear" class="ghost" type="button" title="Empty the rules editor (keeps the loaded data and schema)">Clear rules</button>
+                <button id="exportSparqlBtn" type="button" style="display:none" title="Download just the sh:sparql shapes (not evaluated in-browser) with a ready pySHACL command">Export SPARQL rules&hellip;</button>
+              </div>
+              <div class="rules-sub" style="margin-top:10px">Or open your own <span id="ownRulesTab">SHACL</span> rules from a file &mdash; opened files are <strong>saved in this browser</strong> and join the list above under <em>Saved rule files</em>.</div>
+              <div class="rule-actions">
+                <label class="upload" id="openShaclWrap"><button class="import-btn" type="button">Open SHACL file&hellip;</button>
+                  <input id="shapesFile" type="file" accept=".ttl,.turtle,.rdf,.xml,.jsonld,.json,text/*"></label>
+                <label class="upload" id="openSchWrap" style="display:none"><button class="import-btn" type="button">Open Schematron file&hellip;</button>
+                  <input id="schFile" type="file" accept=".sch,.xml,text/xml"></label>
+              </div>
+              <div class="rules-h" style="margin-top:16px">Schema files</div>
+              <div class="rules-sub">Load a <strong>schema file</strong> to validate structure against and browse in the <em>Schema</em> view &mdash; either kind, an XML schema (<abbr title="XML Schema Definition">XSD</abbr>) or a CIM/CGMES RDF schema (RDFS/OWL); CIM&nbsp;Assure detects the format and switches to the matching mode. Use <strong>Open schema&hellip;</strong> in the header to open one, or drop a schema file anywhere on the page.</div>
+              <div style="display:none">
+                <div class="lib-controls" id="savedRulesRow" hidden>
+                  <select id="savedRulesSel"></select>
+                  <button id="savedRulesLoad" type="button">Load</button>
+                  <button id="savedRulesDel" type="button">Delete</button>
+                </div>
+              </div>
+            </div>
+            <details class="rules-section lib-manage" id="libManage">
+              <summary><span class="rules-h">Manage library</span><span class="rules-sub-inline">import your own packs &middot; rename or remove them</span></summary>
+              <div class="rules-sub" style="margin-top:8px">Bring your own <strong>Schematron</strong> or <strong>SHACL</strong> rules into the Library as a reusable pack &mdash; from a file or the current editor. It's saved in this browser, appears in the list above, and can be filed under a <strong>Category</strong> (managed on the <em>Categories</em> tab).</div>
+              <div class="rule-actions">
+                <label class="upload"><button class="import-btn" type="button">Import file&hellip;</button>
+                  <input id="importPackFile" type="file" accept=".sch,.ttl,.turtle,.xml,.rdf,.jsonld,.json,text/*"></label>
+                <button id="importEditorBtn" class="import-btn" type="button">Use current editor</button>
+              </div>
+              <div class="lib-controls" id="importPackForm" hidden style="flex-wrap:wrap">
+                <label class="lib-field" style="flex:1 1 200px">Pack name<input id="importPackName" type="text" placeholder="My rules"></label>
+                <label class="lib-field">Category<select id="importPackCat"></select></label>
+                <div class="rule-actions" style="margin-top:0">
+                  <button id="importPackSave" class="primary" type="button">Add to Library</button>
+                  <button id="importPackCancel" class="ghost" type="button">Cancel</button>
+                </div>
+                <div class="rule-warn" id="importPackWarn" style="flex:1 1 100%"></div>
+              </div>
+              <div id="userPackList"></div>
+            </details>
+          </div>
+          <div class="rsec" id="rsec-author">
+            <div class="rules-section">
+              <div class="rules-h" id="authorH">Describe a rule</div>
+              <div class="rules-sub" id="authorSub">Plain-language heuristic prefills the form below. Review, then add it as a SHACL property shape.</div>
+              <div class="author-prompt">
+                <input id="rulePrompt" class="rule-prompt" placeholder="e.g. Every Breaker must reference exactly one BaseVoltage">
+                <button id="genRuleAi" class="ai-btn" type="button" hidden title="Draft the rule with the connected LLM"><i data-lucide="sparkles"></i> AI draft</button>
+                <button id="genRuleBtn" class="primary" type="button">Generate</button>
+              </div>
+              <div class="examples" id="ruleExamples"></div>
+              <div class="rule-form" id="ruleForm">
+                <label>Target class<input id="ruleTarget" placeholder="cim:Breaker"></label>
+                <label>Property path<input id="rulePath" placeholder="cim:ConductingEquipment.BaseVoltage"></label>
+                <label>Constraint
+                  <select id="ruleType">
+                    <option value="minCount">min count</option>
+                    <option value="maxCount">max count</option>
+                    <option value="datatype">datatype</option>
+                    <option value="class">class</option>
+                    <option value="nodeKind">node kind</option>
+                    <option value="in">in (one of)</option>
+                    <option value="minInclusive">min inclusive</option>
+                    <option value="maxInclusive">max inclusive</option>
+                    <option value="minExclusive">min exclusive</option>
+                    <option value="maxExclusive">max exclusive</option>
+                    <option value="minLength">min length</option>
+                    <option value="maxLength">max length</option>
+                    <option value="pattern">pattern (regex)</option>
+                    <option value="hasValue">has value</option>
+                  </select>
+                </label>
+                <label>Value<input id="ruleValue" placeholder="1 / xsd:integer / cim:BaseVoltage / A,B,C"></label>
+                <label>Severity
+                  <select id="ruleSev"><option value="Violation">violation</option><option value="Warning">warning</option><option value="Info">info</option></select>
+                </label>
+                <label>Message<input id="ruleMsg" placeholder="optional custom message"></label>
+              </div>
+              <div class="rule-actions">
+                <button id="addRuleBtn" class="primary" type="button">Add &amp; validate</button>
+                <button id="previewRuleBtn" type="button">Refresh preview</button>
+              </div>
+              <div class="rule-warn" id="ruleWarn"></div>
+              <textarea id="rulePreview" class="rule-preview mono" spellcheck="false" readonly placeholder="Generated SHACL appears here"></textarea>
+            </div>
+          </div>
+          <div class="rsec" id="rsec-manage">
+            <div class="rules-section">
+              <div class="rules-h">Authored rules</div>
+              <div class="rules-sub">Rules you add here are appended to the SHACL shapes and run with every validation.</div>
+              <div id="rulesList" class="rules-list"></div>
+            </div>
+          </div>
+          <div class="rsec" id="rsec-categories">
+            <div class="rules-section">
+              <div class="rules-h">Categories</div>
+              <div class="rules-sub">A <strong>category</strong> bundles a schema namespace with the rule packs it applies to. Selecting a category in the <em>Library</em> filters the pack list to its members and injects its namespace into generated rules. Saved in this browser.</div>
+              <div class="cat-filter" id="catFilter">
+                <span class="cat-filter-lbl">Mode</span>
+                <button class="cf active" data-cf="all" type="button">All</button>
+                <button class="cf" data-cf="xml" type="button">XML</button>
+                <button class="cf" data-cf="rdf" type="button">RDF</button>
+              </div>
+              <div id="catList" class="rules-list"></div>
+            </div>
+            <div class="rules-section">
+              <div class="rules-h" id="catFormH">New category</div>
+              <div class="cat-form">
+                <label>Name<input id="catName" placeholder="e.g. utility Feeder Profile" autocomplete="off"></label>
+                <label>Schema namespace<input id="catNs" list="catNsList" placeholder="http://… (blank = use auto-detected)" autocomplete="off"></label>
+                <datalist id="catNsList"></datalist>
+                <div class="cat-assoc">
+                  <div class="cat-col"><div class="cat-col-h"><span>Rule packs</span><a id="catPacksAll">all / none</a></div><div id="catPacks" class="cat-checks"></div></div>
+                </div>
+                <div class="rule-warn" id="catWarn"></div>
+                <div class="rule-actions">
+                  <button id="catSave" class="primary" type="button">Add category</button>
+                  <button id="catReset" type="button">Clear</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <div id="paneSplit" role="separator" aria-orientation="vertical" aria-label="Resize the rules and results panes" tabindex="0" title="Drag to resize the panes — double-click (or press Home) to reset; arrow keys nudge"></div>
+    <section class="results">
+      <div class="results-head">
+        <div id="conforms" class="conforms ok"><span class="dot"></span><span id="conformsText">Not run yet</span></div>
+        <div class="stats" id="statsBar">
+          <div class="stat" data-stat="rules" role="button" tabindex="0" title="Open the active rule list (Validation → Rules)"><strong id="shapeCount">0</strong><span>active rules</span></div>
+          <div class="stat" title="How many active rules actually evaluated at least one node in the last validation run"><strong id="checkCount">&ndash;</strong><span>rules evaluated</span></div>
+          <div class="stat" data-stat="Violation" role="button" tabindex="0" title="Filter the report to violations"><strong id="violCount">0</strong><span>violations</span></div>
+          <div class="stat" data-stat="Warning" role="button" tabindex="0" title="Filter the report to warnings"><strong id="warnCount">0</strong><span>warnings</span></div>
+        </div>
+        <div class="results-toggle">
+          <button class="rvt" data-rv="dashboard" type="button">Data analysis</button>
+          <button class="rvt active" data-rv="report" type="button">Findings</button>
+          <button class="rvt" data-rv="readiness" type="button" title="Data-readiness scorecard: maturity by data-quality dimension vs your target levels">Readiness</button>
+          <button class="rvt" data-rv="recs" type="button" title="Prioritized plan across findings and data quality">Action Plan</button>
+          <button class="rvt" id="rvReconcile" data-rv="reconcile" type="button" title="Reconcile the loaded source against a second one: match records on a shared key, then report what exists in one and not the other, and where matched records disagree" hidden>Reconcile</button>
+          <button class="rvt" id="rvPortfolio" data-rv="portfolio" type="button" hidden>Portfolio</button>
+          <button class="rvt" id="rvVocab" data-rv="vocab" type="button" title="Vocabulary conformance: which profiles this model implements, how much of each it uses, terms not in any vocabulary, mandatory properties left empty, deprecated terms in use" hidden>Vocabulary</button>
+          <button class="rvt-max" id="resultsMax" type="button" aria-pressed="false" title="Expand the results to the full page"><i data-lucide="maximize-2"></i></button>
+        </div>
+        <div class="filters" id="reportFilters">
+          <div class="fnd-step" title="Step through the filtered findings one at a time — each step locates the finding in the Map or Source (keys: n / p)"><button id="stepPrev" type="button" aria-label="Previous finding">&#9664;</button><span id="stepPos">&ndash;</span><button id="stepNext" type="button" aria-label="Next finding">&#9654;</button></div>
+          <details class="export-dd" id="filterDd">
+            <summary title="Severity, check type, status and view options"><span id="filterLabel">Filter</span> &#9662;</summary>
+            <div class="export-menu filter-menu">
+              <label class="filter-row">Severity
+                <select id="sevFilter" aria-label="Filter by severity">
+                  <option value="">All severities</option>
+                  <option value="Violation">Violations</option>
+                  <option value="Warning">Warnings</option>
+                  <option value="Info">Info</option>
+                </select></label>
+              <label class="filter-row" id="kindFilterRow" style="display:none">Check type
+                <select id="kindFilter" title="Filter by validation type">
+                  <option value="">All checks</option>
+                  <option value="structure">Structure (XSD)</option>
+                  <option value="rule">Business rules</option>
+                </select></label>
+              <label class="filter-row" id="naFilterRow" style="display:none" title="Filter to the imported ArcFM Network Adapter (NA) log findings — all of them, or one transform-error category">Network Adapter
+                <select id="naFilter">
+                  <option value="">All findings</option>
+                  <option value="__all__">Network Adapter (all)</option>
+                </select></label>
+              <div class="filter-row rule-filter" id="ruleFilterRow" style="display:none" title="Show only findings from the rules you tick. Counts are for this run; untick everything to show all rules again.">
+                <div class="rf-head"><span>Rules</span><button type="button" id="ruleFilterClear" class="rf-clear" hidden>Clear</button></div>
+                <div class="rf-list" id="ruleFilterList"></div>
+              </div>
+              <label class="filter-row">Status
+                <select id="triageFilter" title="Filter by triage status — statuses are saved in this browser and survive re-opening a re-exported file">
+                  <option value="">All statuses</option>
+                  <option value="new">New (untriaged)</option>
+                  <option value="ack">Acknowledged</option>
+                  <option value="fp">False positive</option>
+                  <option value="fixed">Fixed at source</option>
+                </select></label>
+              <label class="filter-row chk" title="Show only import blockers — hides Warnings/Info and any rule you've marked advisory in the Root causes panel"><input type="checkbox" id="blockersOnly"> Blockers only</label>
+              <label class="filter-row chk" title="Collapse the list to one row per rule — expand a rule to see its findings. Long lists group automatically."><input type="checkbox" id="groupByRule"> Group by rule</label>
+            </div>
+          </details>
+          <details class="export-dd" id="sortDd">
+            <summary title="Order Root causes and the findings table the same way"><span id="sortLabel">Sort: Severity</span> &#9662;</summary>
+            <div class="export-menu sort-menu">
+              <button type="button" data-order="severity" aria-pressed="true" title="Violations before warnings, then the largest cause first">Severity first</button>
+              <button type="button" data-order="count" aria-pressed="false" title="The cause with the most findings first, whatever its severity">Most findings first</button>
+            </div>
+          </details>
+          <details class="export-dd" id="exportDd">
+            <summary title="Export the findings">Export &#9662;</summary>
+            <div class="export-menu">
+              <button id="exportBtn" type="button">JSON</button>
+              <button id="exportCsvBtn" type="button">CSV</button>
+              <button id="exportHtmlBtn" type="button" title="Validation report — a summary of every issue (ignores filters) with worked examples, plus a sample of raw findings. Self-contained, brand-stamped HTML to attach to a ticket or email. Use CSV/JSON for the complete finding-by-finding set.">Report (HTML)</button>
+              <button id="compareBtn" type="button" title="Compare this run against a previously exported JSON report — findings are matched by rule + focus and badged new / persisting, with fixed counted">Compare&hellip;</button>
+              <input id="compareFile" type="file" accept=".json,application/json" hidden>
+            </div>
+          </details>
+        </div>
+        <div id="deltaLine" class="delta-line" hidden></div>
+        <div id="issueSummary" class="issue-summary" hidden></div>
+        <div id="featureFilterBar" class="feature-filter-bar" hidden></div>
+      </div>
+      <div class="report-wrap" id="reportWrap">
+        <table>
+          <thead><tr class="fnd-sum-head" hidden><th colspan="7"><div class="fg-line"><span></span><span></span><span>Count</span><span>Rule</span><span>Issue</span><span>Where</span><span></span></div></th></tr><tr class="fnd-detail-head"><th class="sev-col sortable" data-sort="sev" tabindex="0" role="button" aria-sort="none" title="Severity — click to sort">Sev</th><th class="sortable" data-sort="focus" tabindex="0" role="button" aria-sort="none" title="Click to sort — groups all issues on one piece of equipment">Focus node</th><th class="sortable" data-sort="path" tabindex="0" role="button" aria-sort="none" title="The rule (SHACL shape / Schematron rule) that flagged the finding — click to sort">Rule</th><th class="line-col sortable" data-sort="line" tabindex="0" role="button" aria-sort="none" title="Source line — click to sort">Line</th><th>Value</th><th class="sortable" data-sort="message" tabindex="0" role="button" aria-sort="none" title="Click to sort">Message</th><th class="triage-col" title="Triage status — saved in this browser (matched by rule + focus, so it survives re-validating a re-exported file)">Status</th></tr></thead>
+          <tbody id="reportRows"></tbody>
+        </table>
+      </div>
+      <div class="dq" id="dashboardView" hidden>
+        <div id="dqKpis"></div>
+        <div class="dq-ctl" id="dqCtl" hidden>
+          <input type="search" id="dqSearch" placeholder="Search classes / properties…" aria-label="Search profiled classes and properties">
+          <select id="dqSort" title="Sort object classes"><option value="count">Most instances</option><option value="gaps">Most gaps</option><option value="name">Name</option></select>
+          <label class="dq-toggle" title="Show only properties with gaps, placeholder values, or non-numeric outliers"><input type="checkbox" id="dqIssues"> Only flagged</label>
+          <div class="view-toggle" id="dqLayout"><button class="vt active" data-dql="list" type="button">List</button><button class="vt" data-dql="heatmap" type="button">Heatmap</button></div>
+          <span class="dq-grow"></span>
+          <button id="dqReportBtn" type="button" aria-haspopup="menu" aria-expanded="false" title="Export a readable report — data analysis, readiness, action plan, or everything as one document">Report&hellip;</button>
+          <button class="ghost" id="dqCsv" type="button" title="Download the full profile as CSV">CSV</button>
+          <button class="ghost" id="dqJson" type="button" title="Download the full profile as JSON">JSON</button>
+        </div>
+        <div id="dqBody"></div>
+      </div>
+      <div class="recs" id="recsView" hidden></div>
+      <div class="readiness" id="readinessView" hidden></div>
+      <div class="portfolio" id="portfolioView" hidden></div>
+      <input type="file" id="pfFile" accept=".json" hidden>
+      <div class="reconcile" id="reconcileView" hidden></div>
+      <div class="reconcile" id="vocabView" hidden></div>
+    </section>
+  </main>
+  <div class="settings-menu" id="reportMenu" role="menu" hidden>
+    <div class="settings-h">Report</div>
+    <button class="settings-item" type="button" role="menuitem" id="dqReport" title="What the data looks like: profile, referential integrity, cross-field checks and the quality log — no validation run needed">Data analysis (HTML)</button>
+    <button class="settings-item" type="button" role="menuitem" id="rdExpHtml" title="The readiness verdict and the six-dimension maturity scorecard">Readiness scorecard (HTML)</button>
+    <button class="settings-item" type="button" role="menuitem" id="rdExpPkg" title="The workshop deliverable: scorecard + data-quality log + remediation plan">Assessment package (HTML)</button>
+    <button class="settings-item" type="button" role="menuitem" id="recsReport" title="The prioritized remediation plan, with the verdict up top">Action plan (HTML)</button>
+    <button class="settings-item" type="button" role="menuitem" id="dqFullReport" title="Everything this session has — verdict, readiness, profile, findings by root cause and the remediation plan — as one document">Full report (HTML)</button>
+    <button class="settings-item" type="button" role="menuitem" id="dqReportDoc" title="Data Readiness Assessment as a Word document — every field rated Red/Amber/Green with a plain-English observation, structured class by class">Assessment (Word)</button>
+  </div>
+  <script type="text/plain" id="rdfWorkerSrc">"use strict";
+
+const NS = {
+  rdf: "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+  rdfs: "http://www.w3.org/2000/01/rdf-schema#",
+  xsd: "http://www.w3.org/2001/XMLSchema#",
+  sh: "http://www.w3.org/ns/shacl#",
+  owl: "http://www.w3.org/2002/07/owl#",
+
+  cims: "http://iec.ch/TC57/1999/rdf-schema-extensions-19990926#",
+
+  uml: "http://schema.omg.org/spec/UML/2.1#",
+  dcterms: "http://purl.org/dc/terms/",
+  skos: "http://www.w3.org/2004/02/skos/core#",
+  prof: "http://www.w3.org/ns/dx/prof/"
+};
+const RDF_TYPE = NS.rdf + "type";
+const RDF_FIRST = NS.rdf + "first", RDF_REST = NS.rdf + "rest", RDF_NIL = NS.rdf + "nil";
+
+const MODEL_BASE = "urn:cimassure:model";
+
+const NN = (v) => ({ t: "iri", v });
+const BN = (v) => ({ t: "bnode", v });
+const LIT = (v, dt, lang) => ({ t: "lit", v, dt: dt || (lang ? NS.rdf + "langString" : NS.xsd + "string"), lang: lang || null });
+function key(term) {
+  if (!term) return "";
+  if (term.t === "iri") return "<" + term.v + ">";
+  if (term.t === "bnode") return "_:" + term.v;
+  return '"' + term.v + '"' + (term.lang ? "@" + term.lang : "^^" + term.dt);
+}
+const eqTerm = (a, b) => key(a) === key(b);
+
+const NCNAME_RE = /^[A-Z_a-z\xC0-\xD6\xD8-\xF6\xF8-\u02FF\u0370-\u037D\u037F-\u1FFF\u200C-\u200D\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF\uF900-\uFDCF\uFDF0-\uFFFD\u{10000}-\u{EFFFF}][A-Z_a-z0-9.\-\xB7\xC0-\xD6\xD8-\xF6\xF8-\u037D\u037F-\u1FFF\u200C-\u200D\u203F-\u2040\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF\uF900-\uFDCF\uFDF0-\uFFFD\u{10000}-\u{EFFFF}]*$/u;
+function isNCName(s) { return typeof s === "string" && NCNAME_RE.test(s); }
+const IDC_EXAMPLES = 6;
+
+function mergeIdConformance(a, b) {
+  if (!b) return a || null; if (!a) return b;
+  const o = { checked: a.checked + b.checked, invalid: a.invalid + b.invalid, colon: a.colon + b.colon, brace: a.brace + b.brace, other: a.other + b.other, byClass: { ...a.byClass }, examples: a.examples.slice() };
+  for (const k in b.byClass) o.byClass[k] = (o.byClass[k] || 0) + b.byClass[k];
+  for (const e of b.examples) if (o.examples.length < IDC_EXAMPLES && !o.examples.includes(e)) o.examples.push(e);
+  return o;
+}
+function localName(iri) { if (typeof iri !== "string") return ""; const h = iri.lastIndexOf("#"); if (h >= 0) return iri.slice(h + 1); const s = iri.lastIndexOf("/"); return s >= 0 ? iri.slice(s + 1) : iri; }
+
+class Graph {
+
+  constructor() { this.triples = []; this.spo = new Map(); this._pos = null; this._dedup = new Map(); this.prefixes = {}; }
+  add(s, p, o) {
+    const sk = key(s), tk = key(p) + " " + key(o);
+    let seen = this._dedup.get(sk);
+    if (seen === undefined) { seen = new Set(); this._dedup.set(sk, seen); }
+    else if (seen.has(tk)) return;
+    seen.add(tk);
+    const t = { s, p, o };
+    this.triples.push(t);
+    const bucket = this.spo.get(sk);
+    if (bucket === undefined) this.spo.set(sk, [t]); else bucket.push(t);
+    if (this._pos) { const ok = key(o), pb = this._pos.get(ok); if (pb === undefined) this._pos.set(ok, [t]); else pb.push(t); }
+  }
+  get pos() {
+    if (!this._pos) {
+      const m = new Map();
+      for (const t of this.triples) { const ok = key(t.o), b = m.get(ok); if (b === undefined) m.set(ok, [t]); else b.push(t); }
+      this._pos = m;
+    }
+    return this._pos;
+  }
+  objects(s, pIri) { const a = this.spo.get(key(s)) || []; return a.filter(t => t.p.t === "iri" && t.p.v === pIri).map(t => t.o); }
+  one(s, pIri) { const o = this.objects(s, pIri); return o.length ? o[0] : null; }
+  subjects(pIri, o) { const a = this.pos.get(key(o)) || []; return a.filter(t => t.p.t === "iri" && t.p.v === pIri).map(t => t.s); }
+  subjectsOf(pIri) { const out = [], seen = new Set(); for (const t of this.triples) if (t.p.t === "iri" && t.p.v === pIri && !seen.has(key(t.s))) { seen.add(key(t.s)); out.push(t.s); } return out; }
+  objectsOf(pIri) { const out = [], seen = new Set(); for (const t of this.triples) if (t.p.t === "iri" && t.p.v === pIri && !seen.has(key(t.o))) { seen.add(key(t.o)); out.push(t.o); } return out; }
+  typesOf(s) { return this.objects(s, RDF_TYPE).filter(o => o.t === "iri").map(o => o.v); }
+  list(head) { const out = []; let cur = head, guard = 0; while (cur && !(cur.t === "iri" && cur.v === RDF_NIL) && guard++ < 9999) { const f = this.one(cur, RDF_FIRST); if (f) out.push(f); cur = this.one(cur, RDF_REST); } return out; }
+}
+
+function parseTurtle(text) {
+  const g = new Graph();
+  const prefixes = {}; let base = "";
+  let i = 0, n = text.length, bnc = 0;
+  const isWS = (c) => c === " " || c === "\t" || c === "\r" || c === "\n";
+  function skip() {
+    while (i < n) {
+      const c = text[i];
+      if (isWS(c)) { i++; continue; }
+      if (c === "#") { while (i < n && text[i] !== "\n") i++; continue; }
+      break;
+    }
+  }
+  function resolve(iri) {
+    if (/^[a-z][a-z0-9+.-]*:/i.test(iri)) return iri;
+    if (base) { try { return new URL(iri, base).href; } catch (e) {} }
+    return iri;
+  }
+  function readIRI() {
+    i++; let s = "";
+    while (i < n && text[i] !== ">") { s += text[i++]; }
+    i++; return resolve(s.replace(/\\U([0-9a-fA-F]{8})/g, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+                         .replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16))));
+  }
+  function readPName() { return readBareToken(); }
+  function pnameToIri(p) {
+    const idx = p.indexOf(":"); const pre = p.slice(0, idx); const loc = p.slice(idx + 1);
+    const ns = prefixes[pre]; if (ns == null) throw new Error("Unknown prefix '" + pre + ":'");
+    return ns + loc.replace(/\\(.)/g, "$1");
+  }
+  function readString() {
+    const q = text[i];
+    let triple = false;
+    if (text.slice(i, i + 3) === q + q + q) { triple = true; i += 3; } else i++;
+    let s = "";
+    while (i < n) {
+      if (triple) {
+        if (text.slice(i, i + 3) === q + q + q) { i += 3; break; }
+      } else if (text[i] === q) { i++; break; }
+      if (text[i] === "\\") {
+        const nx = text[i + 1];
+        if (nx === "u") { s += String.fromCodePoint(parseInt(text.slice(i + 2, i + 6), 16) || 0); i += 6; continue; }
+        if (nx === "U") { s += String.fromCodePoint(parseInt(text.slice(i + 2, i + 10), 16) || 0); i += 10; continue; }
+        s += unesc(nx); i += 2; continue;
+      }
+      s += text[i++];
+    }
+    return s;
+  }
+  function unesc(c) { return ({ n: "\n", t: "\t", r: "\r", b: "\b", f: "\f", '"': '"', "'": "'", "\\": "\\" })[c] || c; }
+  function readLiteral() {
+    const val = readString();
+    let dt = null, lang = null;
+    if (text[i] === "@") { i++; let l = ""; while (i < n && /[a-zA-Z0-9-]/.test(text[i])) l += text[i++]; lang = l; }
+    else if (text[i] === "^" && text[i + 1] === "^") { i += 2; skip(); if (text[i] === "<") dt = readIRI(); else dt = pnameToIri(readPName()); }
+    return LIT(val, dt, lang);
+  }
+  function readTerm() {
+    skip();
+    const c = text[i];
+    if (c === "<") return NN(readIRI());
+    if (c === '"' || c === "'") return readLiteral();
+    if (c === "[") {
+      i++; const b = BN("b" + (++bnc)); parsePredList(b, "]"); skip(); if (text[i] === "]") i++; return b;
+    }
+    if (c === "(") {
+      i++; const items = []; skip();
+      while (text[i] !== ")") { items.push(readTerm()); skip(); if (i >= n) break; }
+      i++;
+      let head = NN(RDF_NIL);
+      for (let k = items.length - 1; k >= 0; k--) { const cell = BN("c" + (++bnc)); g.add(cell, NN(RDF_FIRST), items[k]); g.add(cell, NN(RDF_REST), head); head = cell; }
+      return head;
+    }
+    if (c === "_" && text[i + 1] === ":") { i += 2; let s = ""; while (i < n && !isWS(text[i]) && !";,.[]()".includes(text[i])) s += text[i++]; return BN("u_" + s); }
+
+    const tok = readBareToken();
+    if (/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(tok)) {
+      const dt = /[.eE]/.test(tok) ? (/[eE]/.test(tok) ? NS.xsd + "double" : NS.xsd + "decimal") : NS.xsd + "integer";
+      return LIT(tok, dt, null);
+    }
+    if (tok === "true" || tok === "false") return LIT(tok, NS.xsd + "boolean", null);
+    if (tok === "a") return NN(RDF_TYPE);
+    if (tok.includes(":")) return NN(pnameToIri(tok));
+    throw new Error("Unexpected token '" + tok + "'");
+  }
+  function dotTerminates() {
+    const nx = text[i + 1];
+    return nx === undefined || isWS(nx) || ";,])(".includes(nx) || nx === "<" || nx === '"' || nx === "'" || nx === "#";
+  }
+  function readBareToken() {
+    let s = "";
+    while (i < n) {
+      const c = text[i];
+      if (isWS(c) || ";,[]()<>\"'#".includes(c)) break;
+      if (c === "." && dotTerminates()) break;
+      s += c; i++;
+    }
+    return s;
+  }
+  function readPredicate() {
+    skip();
+    if (text[i] === "a" && (isWS(text[i + 1]) || text[i + 1] === "<")) { i++; return NN(RDF_TYPE); }
+    if (text[i] === "<") return NN(readIRI());
+    const tok = readBareToken();
+    if (tok === "a") return NN(RDF_TYPE);
+    return NN(pnameToIri(tok));
+  }
+  function parseObjectList(s, p) {
+    while (true) {
+      const o = readTerm(); g.add(s, p, o); skip();
+      if (text[i] === ",") { i++; continue; }
+      break;
+    }
+  }
+  function parsePredList(s, end) {
+    while (true) {
+      skip();
+      if (i >= n) break;
+      if (end && text[i] === end) break;
+      if (text[i] === ".") break;
+      const p = readPredicate();
+      parseObjectList(s, p);
+      skip();
+      if (text[i] === ";") { i++; skip();
+        if (end && text[i] === end) break; if (text[i] === ".") break; continue; }
+      break;
+    }
+  }
+  while (true) {
+    skip();
+    if (i >= n) break;
+
+    if (text[i] === "@" || /^(prefix|base)\s/i.test(text.slice(i, i + 7))) {
+      let dir;
+      if (text[i] === "@") { i++; dir = readBareToken().toLowerCase(); }
+      else { dir = readBareToken().toLowerCase(); }
+      skip();
+      if (dir === "prefix") {
+        let pre = ""; while (i < n && text[i] !== ":") pre += text[i++]; i++; skip();
+        const iri = readIRI(); prefixes[pre.trim()] = iri; skip(); if (text[i] === ".") i++;
+        continue;
+      } else if (dir === "base") { base = readIRI(); skip(); if (text[i] === ".") i++; continue; }
+    }
+
+    const s = readTerm();
+    parsePredList(s, null);
+    skip();
+    if (text[i] === ".") i++;
+  }
+  g.prefixes = prefixes;
+  return g;
+}
+
+function parseNTriples(text) {
+  const g = new Graph();
+  let dropped = 0;
+  const reTerm = /(<[^>]*>)|(_:[^\s]+)|("(?:[^"\\]|\\.)*"(?:@[a-zA-Z-]+|\^\^<[^>]*>)?)/g;
+  for (const line of text.split("\n")) {
+    const l = line.trim(); if (!l || l.startsWith("#")) continue;
+    const m = l.match(reTerm);
+    if (!m || m.length < 3) { dropped++; continue; }
+
+    g.add(ntTerm(m[0]), ntTerm(m[1]), ntTerm(m[2]));
+  }
+  g.droppedLines = dropped;
+  return g;
+}
+function ntUnesc(str) {
+  return str
+    .replace(/\\U([0-9a-fA-F]{8})/g, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
+    .replace(/\\(.)/g, (_, c) => ({ n: "\n", t: "\t", r: "\r", b: "\b", f: "\f", '"': '"', "'": "'", "\\": "\\" }[c] || c));
+}
+function ntTerm(s) {
+  s = s.trim();
+  if (s.startsWith("<")) return NN(s.slice(1, -1).replace(/\\U([0-9a-fA-F]{8})/g, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16))));
+  if (s.startsWith("_:")) return BN("u_" + s.slice(2));
+  const m = s.match(/^"((?:[^"\\]|\\.)*)"(?:@([a-zA-Z-]+)|\^\^<([^>]*)>)?$/);
+  if (m) return LIT(ntUnesc(m[1]), m[3], m[2]);
+  return LIT(s);
+}
+
+let DOM_PARSER = typeof DOMParser !== "undefined" ? DOMParser : null;
+function setDomParser(impl) { DOM_PARSER = impl; }
+function xmlDocOf(text) {
+  if (!DOM_PARSER) throw new Error(
+    "RDF/XML parsing needs an XML DOM. Call setDomParser(DOMParser) first — in Node, pass one from " +
+    "a package such as @xmldom/xmldom. Turtle, N-Triples and JSON-LD parse with no DOM.");
+  return new DOM_PARSER().parseFromString(text, "application/xml");
+}
+
+function parseXmlDoc(text) {
+  const doc = xmlDocOf(text);
+  const err = doc.querySelector("parsererror");
+
+  if (err) throw new Error(err.textContent.replace(/\s+/g, " ").trim());
+  return doc;
+}
+function parseRdfXml(text) {
+  const g = new Graph();
+  let iriFixups = 0;
+  const doc = xmlDocOf(text);
+  const perr = doc.querySelector("parsererror");
+  if (perr) throw new Error("RDF/XML parse error: " + perr.textContent.replace(/\s+/g, " ").trim().slice(0, 200));
+  let bn = 0;
+  const RDFNS = NS.rdf;
+  const attr = (el, ns, ln) => el.getAttributeNS(ns, ln);
+
+  const baseIri = doc.documentElement.getAttribute("xml:base") || MODEL_BASE;
+  const iriMemo = new Map(), nnMemo = new Map();
+  const nn = (v) => { let t = nnMemo.get(v); if (t === undefined) { t = NN(v); nnMemo.set(v, t); } return t; };
+  const TYPE = nn(RDF_TYPE);
+  const RDF_SKIP = new Set(["about", "ID", "nodeID", "resource", "datatype", "parseType"]);
+
+  const idc = { checked: 0, invalid: 0, colon: 0, brace: 0, other: 0, byClass: {}, examples: [] };
+  function noteBadId(id, el) {
+    idc.invalid++;
+
+    const colon = id.indexOf(":") >= 0, brace = /[{}]/.test(id);
+    if (colon) idc.colon++; if (brace) idc.brace++; if (!colon && !brace) idc.other++;
+    const cls = el.localName || "?";
+    idc.byClass[cls] = (idc.byClass[cls] || 0) + 1;
+
+    if (idc.examples.length < IDC_EXAMPLES && idc.byClass[cls] === 1) idc.examples.push(cls + " " + id);
+  }
+  function nodeId(el) {
+    const about = attr(el, RDFNS, "about");
+    if (about != null) return nn(absolutize(about));
+    const id = attr(el, RDFNS, "ID");
+    if (id != null) { idc.checked++; if (!NCNAME_RE.test(id)) noteBadId(id, el); return nn(absolutize("#" + id)); }
+    const nid = attr(el, RDFNS, "nodeID");
+    if (nid != null) return BN("u_" + nid);
+    return BN("x" + (++bn));
+  }
+  function absolutize(v) {
+
+    if (v.charCodeAt(0) === 35 && v.charCodeAt(1) === 95) {
+      const m = /^#_(https?:\/\/.+)$/.exec(v);
+      if (m) { iriFixups++; return m[1]; }
+    }
+    let r = iriMemo.get(v);
+    if (r === undefined) {
+      try { r = new URL(v, baseIri).href; } catch (e) { r = v; }
+      iriMemo.set(v, r);
+    }
+    return r;
+  }
+  function elIri(el) { return el.namespaceURI ? el.namespaceURI + el.localName : el.localName; }
+  function handleNode(el) {
+    const subj = nodeId(el);
+    if (!(el.namespaceURI === RDFNS && el.localName === "Description")) {
+      g.add(subj, TYPE, nn(elIri(el)));
+    }
+
+    const atts = el.attributes;
+    for (let ai = 0; ai < atts.length; ai++) {
+      const a = atts[ai];
+      if (a.namespaceURI === RDFNS && RDF_SKIP.has(a.localName)) continue;
+      if (a.name === "xmlns" || a.name.startsWith("xmlns:") || a.name === "xml:base" || a.name === "xml:lang") continue;
+      if (a.namespaceURI === RDFNS && a.localName === "type") { g.add(subj, TYPE, nn(a.value)); continue; }
+      const pIri = (a.namespaceURI || "") + a.localName;
+      g.add(subj, nn(pIri), LIT(a.value));
+    }
+    const kids = el.children;
+    for (let ci = 0; ci < kids.length; ci++) handleProp(subj, kids[ci]);
+    return subj;
+  }
+  function handleProp(subj, el) {
+    const pIri = elIri(el);
+
+    if (el.attributes.length === 0 && el.children.length === 0) {
+      g.add(subj, nn(pIri), LIT(el.textContent, null, null)); return;
+    }
+    const res = attr(el, RDFNS, "resource");
+    const nid = attr(el, RDFNS, "nodeID");
+    const parseType = attr(el, RDFNS, "parseType");
+    const dt = attr(el, RDFNS, "datatype");
+    const lang = el.getAttribute("xml:lang") || el.getAttributeNS("http://www.w3.org/XML/1998/namespace", "lang");
+    if (res != null) { g.add(subj, nn(pIri), nn(absolutize(res))); return; }
+    if (nid != null) { g.add(subj, nn(pIri), BN("u_" + nid)); return; }
+    if (parseType === "Resource") { const b = BN("x" + (++bn)); g.add(subj, nn(pIri), b); const kids = el.children; for (let ci = 0; ci < kids.length; ci++) handleProp(b, kids[ci]); return; }
+    if (parseType === "Collection") {
+
+      const items = Array.from(el.children).map(c => handleNode(c));
+      let head = nn(RDF_NIL);
+      for (let k = items.length - 1; k >= 0; k--) { const cell = BN("x" + (++bn)); g.add(cell, nn(RDF_FIRST), items[k]); g.add(cell, nn(RDF_REST), head); head = cell; }
+      g.add(subj, nn(pIri), head); return;
+    }
+    if (parseType === "Literal") {
+
+      g.add(subj, nn(pIri), LIT(el.innerHTML, NS.rdf + "XMLLiteral", null)); return;
+    }
+    if (el.children.length) { const o = handleNode(el.children[0]); g.add(subj, nn(pIri), o); return; }
+    const txt = el.textContent;
+    g.add(subj, nn(pIri), LIT(txt, dt, lang || null));
+  }
+  const root = doc.documentElement;
+  const tops = (root.namespaceURI === RDFNS && root.localName === "RDF") ? Array.from(root.children) : [root];
+  for (const el of tops) handleNode(el);
+  g.iriFixups = iriFixups;
+  g.idConformance = idc.checked ? idc : null;
+  return g;
+}
+
+function parseJsonLd(text) {
+  const g = new Graph(); let bn = 0;
+  const data = JSON.parse(text);
+  function ctxResolve(ctx, term) {
+    if (!ctx) return term;
+    if (ctx[term] && typeof ctx[term] === "string") return ctx[term];
+    if (ctx[term] && ctx[term]["@id"]) return ctx[term]["@id"];
+    const ci = term.indexOf(":");
+    if (ci > 0) { const pre = term.slice(0, ci); if (ctx[pre]) return ctx[pre] + term.slice(ci + 1); }
+    return term;
+  }
+  function nodeFor(obj) { return obj["@id"] ? (/^_:/.test(obj["@id"]) ? BN("u_" + obj["@id"].slice(2)) : NN(obj["@id"])) : BN("x" + (++bn)); }
+  function handle(obj, ctx) {
+    ctx = obj["@context"] ? Object.assign({}, ctx, obj["@context"]) : ctx;
+    if (Array.isArray(obj)) { obj.forEach(o => handle(o, ctx)); return; }
+    if (typeof obj !== "object" || obj == null) return;
+    if (obj["@graph"]) { handle(obj["@graph"], ctx); return; }
+    const subj = nodeFor(obj);
+    for (const k of Object.keys(obj)) {
+      if (k === "@id" || k === "@context") continue;
+      if (k === "@type") { [].concat(obj[k]).forEach(t => g.add(subj, NN(RDF_TYPE), NN(ctxResolve(ctx, t)))); continue; }
+      const pIri = ctxResolve(ctx, k);
+      [].concat(obj[k]).forEach(v => {
+        if (v && typeof v === "object") {
+          if ("@value" in v) g.add(subj, NN(pIri), LIT(String(v["@value"]), v["@type"] ? ctxResolve(ctx, v["@type"]) : null, v["@language"]));
+          else if ("@id" in v) { g.add(subj, NN(pIri), /^_:/.test(v["@id"]) ? BN("u_" + v["@id"].slice(2)) : NN(v["@id"])); }
+          else { const child = nodeFor(v); g.add(subj, NN(pIri), child); handle(v, ctx); }
+        } else {
+          g.add(subj, NN(pIri), typeof v === "number" ? LIT(String(v), Number.isInteger(v) ? NS.xsd + "integer" : NS.xsd + "double") : typeof v === "boolean" ? LIT(String(v), NS.xsd + "boolean") : LIT(String(v)));
+        }
+      });
+    }
+  }
+  handle(data, {});
+  return g;
+}
+
+function detectFormat(text) {
+  const t = text.trim();
+  if (!t) return "turtle";
+  if (t.startsWith("<?xml") || /<rdf:RDF|<([a-zA-Z]+:)?RDF[\s>]/.test(t.slice(0, 400))) return "rdfxml";
+  if (t[0] === "{" || t[0] === "[") return "jsonld";
+  if (/^@prefix|^@base|^\s*PREFIX|^\s*BASE/im.test(t)) return "turtle";
+  if (/^\s*<[^>]+>\s+<[^>]+>/m.test(t) && /\.\s*$/m.test(t)) return "ntriples";
+  return "turtle";
+}
+
+const PROFILE_BOUNDARY = "\n<!--CIM-ASSURE-PROFILE-BOUNDARY-->\n";
+function parseRdf(text, fmt) {
+  if (text.includes(PROFILE_BOUNDARY)) {
+    const g = new Graph(); g.prefixes = {};
+    let f0 = null, fixups = 0, si = 0;
+
+    const seg2 = (t) => t.t === "bnode" ? BN("m" + si + "_" + t.v) : t;
+    for (const seg of text.split(PROFILE_BOUNDARY)) {
+      if (!seg.trim()) continue;
+      si++;
+      const r = parseRdf(seg, "auto");
+      if (!f0) f0 = r.fmt;
+      for (const t of r.graph.triples) g.add(seg2(t.s), t.p, seg2(t.o));
+      Object.assign(g.prefixes, r.graph.prefixes || {});
+      fixups += r.graph.iriFixups || 0;
+      if (r.graph.parseNotices) (g.parseNotices = g.parseNotices || []).push(...r.graph.parseNotices);
+      if (r.graph.idConformance) g.idConformance = mergeIdConformance(g.idConformance, r.graph.idConformance);
+    }
+    g.iriFixups = fixups;
+    return { fmt: f0 || "turtle", graph: g };
+  }
+  fmt = (fmt && fmt !== "auto") ? fmt : detectFormat(text);
+  let g;
+  if (fmt === "rdfxml") g = parseRdfXml(text);
+  else if (fmt === "jsonld") g = parseJsonLd(text);
+  else if (fmt === "ntriples") {
+    g = parseNTriples(text);
+
+    if (g.droppedLines > 0) {
+      let tg = null; try { tg = parseTurtle(text); } catch (e) { tg = null; }
+      if (tg && tg.triples.length > g.triples.length) { fmt = "turtle"; g = tg; }
+      else (g.parseNotices = g.parseNotices || []).push(g.droppedLines.toLocaleString() + " line(s) could not be read as N-Triples and were skipped — if counts look low, check the file's serialization.");
+    }
+  }
+  else { fmt = "turtle"; g = parseTurtle(text); }
+  return { fmt, graph: g };
+}
+
+let PREFIXES = {};
+function setPrefixes(p) { PREFIXES = p || {}; }
+function shrink(iri) {
+  if (typeof iri !== "string") return iri;
+  let best = null;
+  for (const [p, ns] of Object.entries(PREFIXES)) { if (iri.startsWith(ns) && (!best || ns.length > best[1].length)) best = [p, ns]; }
+  if (best) return best[0] + ":" + iri.slice(best[1].length);
+  return iri;
+}
+function fmtTerm(t) {
+  if (!t) return "";
+  if (t.t === "iri") return shrink(t.v);
+  if (t.t === "bnode") return "_:" + t.v;
+  let s = '"' + t.v + '"'; if (t.lang) s += "@" + t.lang; else if (t.dt && t.dt !== NS.xsd + "string") s += "^^" + shrink(t.dt);
+  return s;
+}
+
+setDomParser(class {
+  parseFromString() {
+    throw new Error("RDF/XML must be parsed on the main thread (no DOMParser in a Worker) — see parseRdfAsync().");
+  }
+});
+
+self.onmessage = function (e) {
+  const { id, text, fmt } = e.data;
+  try {
+    const r = parseRdf(text, fmt);
+
+    self.postMessage({ id, ok: true, fmt: r.fmt, triples: r.graph.triples, prefixes: r.graph.prefixes,
+      parseNotices: r.graph.parseNotices || null, droppedLines: r.graph.droppedLines || 0,
+      idConformance: r.graph.idConformance || null });
+  } catch (err) {
+    self.postMessage({ id, ok: false, error: (err && err.message) || String(err) });
+  }
+};
+</script>
+  <script src="findings-filter.js"></script>
+  <script src="app.js"></script>
+<div id="dropOverlay" hidden aria-hidden="true"><div class="drop-msg">Drop to open — CIM data, SHACL, XSD, or Schematron</div></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<div id="infoPopover" class="info-popover" role="tooltip" hidden></div>
+<div class="app-version" title="CIM Assure — Developed by Surveying And Mapping, LLC (SAM) · sam.biz. © 2026 Surveying And Mapping, LLC. All rights reserved.">v2.177.2 · © SAM</div>
+<div id="evalBanner" style="position:fixed;left:8px;bottom:6px;z-index:9999;padding:2px 8px;border-radius:999px;background:rgba(10,20,35,.82);color:#e8c65a;font:600 10.5px/1.6 system-ui,sans-serif;pointer-events:none">EVALUATION COPY · CIS graduate project · not for redistribution · expires 2026-12-31</div>
+<script>
+(function () {
+  var expires = new Date("2026-12-31T23:59:59");
+  var ab = document.getElementById("helpAbout");
+  if (ab) { var s = document.createElement("strong"); s.textContent = " Evaluation copy for CIS graduate project. Provided under the evaluation terms agreed with SAM; not for redistribution. Expires 2026-12-31."; ab.appendChild(s); }
+  if (new Date() > expires) {
+    document.body.innerHTML = '<div style="max-width:560px;margin:15vh auto;padding:24px;font:15px/1.5 system-ui,sans-serif;color:#dfe6ee">'
+      + '<h2 style="margin:0 0 8px">This evaluation copy has expired</h2>'
+      + '<p>This evaluation copy of CIM Assure expired on 2026-12-31. Contact Surveying And Mapping, LLC (sam.biz) for continued access.</p></div>';
+    document.body.style.background = "#0f1b2a";
+  }
+})();
+</script>
+</body>
+</html>
