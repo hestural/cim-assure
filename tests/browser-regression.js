@@ -35,6 +35,8 @@ async function exercise(win, inputs) {
   check(rows.length > 0, 'Expected nonempty results from the supplied red-flag dataset');
   check(!rows.some(row => /Could not compile\/run Schematron|Validation error:/i.test(row.message || '')), 'Validation engine error; parity would not demonstrate working validation');
   const snapshot = { rows, filters: {}, coverage: doc.querySelector('#checkCount').textContent };
+  snapshot.docx = Array.from(win.buildDocx({ title: 'Regression & <XML> 中文', subtitle: 'Export compatibility', blocks: [] }));
+  check(snapshot.docx.length > 100, 'DOCX builder produced no package');
   check(rows.length === 3 && rows.every(row => row.severity === 'Warning'), 'Expected the recorded three warnings');
   check(snapshot.coverage === '13/13', 'Expected all 13 rules to run');
   for (const severity of ['Violation', 'Warning', 'Info', '']) {
@@ -73,7 +75,7 @@ button.onclick = async () => {
     // Sequential execution makes failures attributable to one version.
     const baseline = await exercise(await loadApp('../baseline/cim-assure-eval.html'), { dataText, xsdText, schText });
     const current = await exercise(await loadApp('../src/'), { dataText, xsdText, schText });
-    for (const key of ['rows', 'filters', 'coverage', 'csv', 'json']) equal(baseline[key], current[key], key);
+    for (const key of ['rows', 'filters', 'coverage', 'csv', 'json', 'docx']) equal(baseline[key], current[key], key);
     report.className = 'pass';
     report.textContent = 'PASS — baseline and src match\n' + JSON.stringify({
       findings: current.rows.length,
@@ -81,7 +83,8 @@ button.onclick = async () => {
       coverage: current.coverage,
       csvBytes: new TextEncoder().encode(current.csv).length,
       jsonExported: current.json.exported,
-      comparisons: ['all findings', 'four severity filter states', 'rule coverage', 'CSV bytes', 'JSON findings and counts'],
+      docxBytes: current.docx.length,
+      comparisons: ['all findings', 'four severity filter states', 'rule coverage', 'CSV bytes', 'JSON findings and counts', 'DOCX builder bytes'],
       exclusions: ['CSV Generated timestamp', 'JSON run metadata', 'HTML/DOCX report rendering', 'large-model performance']
     }, null, 2);
   } catch (error) {
