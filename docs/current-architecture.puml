@@ -1,0 +1,38 @@
+@startuml
+title CIM Assure — current file-level component view
+left to right direction
+skinparam componentStyle uml2
+
+package "baseline/ — reference only" {
+  artifact "cim-assure-eval.html\nUnmodified supplied application" as Original
+}
+
+package "src/ — working application" {
+  component "index.html\nPage structure\nEmbedded RDF worker source\nEvaluation expiry script" as Page
+  component "styles.css\nExtracted styles and embedded font" as Styles
+  component "app.js\nMost original application logic\nParsing, validation, state, UI, reports" as App
+  component "findings-filter.js\nFilter findings by criteria\nRead current searchable values" as Filter
+
+  Page ..> Styles : loads
+  Page ..> App : loads
+  Page ..> Filter : loads before app.js
+  App ..> Page : reads/updates DOM\ncreates worker from embedded source
+  App ..> Filter : calls filterFindings\npasses findings, criteria, domain helpers
+}
+
+note bottom of Original
+  Preserved byte-for-byte.
+  src/ does not load this file at runtime.
+end note
+
+note bottom of App
+  Initial source separation, not a full modular rewrite.
+  The original validation engine remains here.
+  No input datasets were extracted from application code.
+end note
+
+legend bottom
+  Dashed arrows: dependencies / usage.
+  External libraries, browser storage, tests, and individual functions omitted.
+endlegend
+@enduml

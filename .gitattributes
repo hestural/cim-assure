@@ -2,3 +2,6 @@ baseline/cim-assure-eval.html -text
 src/index.html -text
 src/app.js -text
 src/styles.css -text
+tests/fixtures/risk-results/*.xml -text
+tests/fixtures/risk-results/*.xsd -text
+tests/fixtures/risk-results/*.sch -text
