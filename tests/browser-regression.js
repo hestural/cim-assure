@@ -37,6 +37,11 @@ async function exercise(win, inputs) {
   const snapshot = { rows, filters: {}, coverage: doc.querySelector('#checkCount').textContent };
   snapshot.docx = Array.from(win.buildDocx({ title: 'Regression & <XML> 中文', subtitle: 'Export compatibility', blocks: [] }));
   check(snapshot.docx.length > 100, 'DOCX builder produced no package');
+  snapshot.csvModels = ['id,name\n1,"Breaker, A"\n2,"line\nbreak"', 'id;name\r\n1;Café', 'id\tname\n1\t中文', 'id|name\n1|Main'].map(text => {
+    const model = win.parseCsvModel(text);
+    check(model.tables.length === 1 && model.tables[0].rows.length > 0, 'CSV model import produced no rows');
+    return JSON.parse(JSON.stringify(model));
+  });
   check(rows.length === 3 && rows.every(row => row.severity === 'Warning'), 'Expected the recorded three warnings');
   check(snapshot.coverage === '13/13', 'Expected all 13 rules to run');
   for (const severity of ['Violation', 'Warning', 'Info', '']) {
@@ -75,7 +80,7 @@ button.onclick = async () => {
     // Sequential execution makes failures attributable to one version.
     const baseline = await exercise(await loadApp('../baseline/cim-assure-eval.html'), { dataText, xsdText, schText });
     const current = await exercise(await loadApp('../src/'), { dataText, xsdText, schText });
-    for (const key of ['rows', 'filters', 'coverage', 'csv', 'json', 'docx']) equal(baseline[key], current[key], key);
+    for (const key of ['rows', 'filters', 'coverage', 'csv', 'json', 'docx', 'csvModels']) equal(baseline[key], current[key], key);
     report.className = 'pass';
     report.textContent = 'PASS — baseline and src match\n' + JSON.stringify({
       findings: current.rows.length,
@@ -84,7 +89,8 @@ button.onclick = async () => {
       csvBytes: new TextEncoder().encode(current.csv).length,
       jsonExported: current.json.exported,
       docxBytes: current.docx.length,
-      comparisons: ['all findings', 'four severity filter states', 'rule coverage', 'CSV bytes', 'JSON findings and counts', 'DOCX builder bytes'],
+      csvModels: current.csvModels.length,
+      comparisons: ['all findings', 'four severity filter states', 'rule coverage', 'CSV bytes', 'JSON findings and counts', 'DOCX builder bytes', 'CSV model imports'],
       exclusions: ['CSV Generated timestamp', 'JSON run metadata', 'HTML/DOCX report rendering', 'large-model performance']
     }, null, 2);
   } catch (error) {
