@@ -1,0 +1,17 @@
+[
+  {
+    "module": "export-utils.js",
+    "blocks": [
+      {
+        "start": "  const XML_ESC =",
+        "end": "  const W_NS =",
+        "replacement": "  const xesc = CimExportUtils.xesc;\n  function zipStore(files) { return CimExportUtils.zipStore(files); }\n\n"
+      },
+      {
+        "start": "  function csvCell(v) {",
+        "end": "  function exportQualityLogCsv()",
+        "replacement": "  function csvCell(v) { return CimExportUtils.csvCell(v); }\n"
+      }
+    ]
+  }
+]

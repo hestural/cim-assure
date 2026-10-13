@@ -13,6 +13,9 @@ package "src/ — working application" {
   component "app.js\nMost original application logic\nParsing, validation, state, UI, reports" as App
   component "findings-filter.js\nFilter findings by criteria\nRead current searchable values" as Filter
 
+  component "export-utils.js\nXML, CSV and ZIP output primitives" as Export
+  Page ..> Export : loads before app.js
+  App ..> Export : escapes values / packages archives
   Page ..> Styles : loads
   Page ..> App : loads
   Page ..> Filter : loads before app.js
