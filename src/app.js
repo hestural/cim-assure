@@ -5442,37 +5442,32 @@ function ddlToJsonSchema(model, opts = {}) {
     const kind = is.family === "Schematron" ? "rule" : "structure";
     return { severity: sev, kind, focus: is.asset || "-", focusTerm: null, path: is.ruleId || is.family, value: is.line ? "line " + is.line : "—", valueTerm: null, message: is.message };
   }
+  const xmlWorkflow = new CimXmlWorkflow.XmlValidationWorkflow({
+    parseDocument: dataDoc,
+    xsd: new CimXmlWorkflow.XsdValidator({
+      schema: () => { const model = xsdModel(); return { model, error: XSD_MODEL_ERR }; },
+      validate: validateXsd,
+      categoryCount: () => XSD_CATEGORIES.length
+    }),
+    schematron: new CimXmlWorkflow.SchematronValidator({
+      validate: runSchematron,
+      validateConnectivity: runScimEquipTerminal,
+      metadata: () => SCH_META,
+      setMetadata: value => { SCH_META = value; }
+    }),
+    lineMap: buildLineMap,
+    missingMridLines: equipMissingMridLines,
+    toFinding: xmlIssueToResult,
+    mergeFindings: native => native.concat(logFindingsForMerge(), importedFindingsForMerge(native))
+  });
   function runXmlValidation() {
     persistSession();
     $("dataError").textContent = ""; $("xsdError").textContent = ""; $("schError").textContent = "";
-    let xmlDoc;
-    try { xmlDoc = dataDoc(); }
-    catch (e) { $("dataError").textContent = "XML: " + e.message; state.results = [{ severity: "Violation", kind: "structure", focus: "document", focusTerm: null, path: "XML-PARSE", value: "", valueTerm: null, message: e.message }]; finishXml(0); return; }
-    const model = xsdModel(), xsdErr = XSD_MODEL_ERR;
-    if (!model && xsdErr) $("xsdError").textContent = "XSD: " + xsdErr;
-    let issues = [];
-    if (model) issues = issues.concat(validateXsd(model, xmlDoc));
-    else if ($("xsdText").value.trim()) issues.push({ ruleId: "XSD-SCHEMA", ruleTitle: "XSD schema error", severity: "error", family: "XSD", asset: "schema", message: "The XSD could not be parsed, so the document could not be validated against it" + (xsdErr ? ": " + xsdErr : "."), layer: "Schema" });
-    if ($("schText").value.trim()) issues = issues.concat(runSchematron(xmlDoc));
-    else SCH_META = [];
-
-    const scimRefIssues = runScimEquipTerminal(xmlDoc);
-    if (scimRefIssues.length || /SCIM-2026|scim-2026-core-equipment-connectivity/i.test($("schText").value)) {
-      if (!SCH_META.some(m => m.id === "SCIM-2026-EQUIP-TERMINAL")) SCH_META = SCH_META.concat([{ id: "SCIM-2026-EQUIP-TERMINAL", family: "Schematron", severity: "error", layer: "Business rule", title: "Equipment referenced by a Terminal", description: "Every ConductingEquipment mRID must appear in some Terminal.conductingEquipmentId (indexed referential check)." }]);
-    }
-    issues = issues.concat(scimRefIssues);
-    const dataText = $("dataText").value, lineMap = buildLineMap(dataText);
-    issues.forEach(is => is.line = lineMap[is.asset] || null);
-
-    if (issues.some(is => is.ruleId === "SCIM-2026-MRID")) {
-      const missLines = equipMissingMridLines(dataText);
-      let mi = 0;
-      for (const is of issues) if (is.ruleId === "SCIM-2026-MRID" && mi < missLines.length) is.line = missLines[mi++];
-    }
-    const natXml = issues.map(xmlIssueToResult);
-    state.results = natXml.concat(logFindingsForMerge(), importedFindingsForMerge(natXml));
-    const ruleCount = (model ? XSD_CATEGORIES.length : 0) + (SCH_META ? SCH_META.length : 0);
-    finishXml(ruleCount);
+    const result = xmlWorkflow.run({ dataText: $("dataText").value, xsdText: $("xsdText").value, schText: $("schText").value });
+    $("dataError").textContent = result.errors.data;
+    $("xsdError").textContent = result.errors.xsd;
+    state.results = result.findings;
+    finishXml(result.ruleCount);
   }
   function finishXml(ruleCount) {
     $("shapeCount").textContent = ruleCount.toLocaleString();

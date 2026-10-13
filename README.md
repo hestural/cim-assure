@@ -7,7 +7,7 @@ Incremental modernization of the supplied CIM Assure v2.177.2 evaluation build f
 | Folder | Purpose |
 | --- | --- |
 | `baseline/` | Unmodified supplied application, provenance, and SHA-256 |
-| `src/` | Working application: HTML shell, stylesheet, main script, findings filter, export utilities, and CSV parser |
+| `src/` | Working application: HTML shell, stylesheet, main script, findings filter, export utilities, CSV parser, and XML workflow objects |
 | `tests/` | Baseline/source integrity, filtering, CSV/export tests, and supplied dataset browser regression |
 | `docs/` | Sprint checklist, change notes, and browser smoke-test steps |
 
@@ -33,6 +33,10 @@ npm test
 ```
 
 Tests use Node's built-in runner and have no npm dependencies. GitHub Actions runs the same commands on pushes and pull requests.
+
+## XML vertical slice
+
+The current bounded workflow is **open XML + XSD + Schematron → validate → review/filter findings → export JSON/CSV**. An object-oriented coordinator composes the existing engines. See [scope, UML and acceptance checks](docs/xml-vertical-slice.md). Most existing application code is reused.
 
 ## First modernization
 

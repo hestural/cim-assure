@@ -19,6 +19,10 @@ package "src/ — working application" {
   component "csv-parser.js\nDelimiter detection and row parsing" as Csv
   Page ..> Csv : loads before app.js
   App ..> Csv : parses delimited input
+  component "xml-workflow.js\nXML coordinator and validator objects" as Workflow
+  Page ..> Workflow : loads before app.js
+  App ..> Workflow : inputs / outcomes
+  Workflow ..> App : existing engine adapters
   Page ..> Styles : loads
   Page ..> App : loads
   Page ..> Filter : loads before app.js

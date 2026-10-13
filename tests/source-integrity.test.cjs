@@ -21,6 +21,19 @@ test('source extraction preserves the baseline apart from explicit component del
   assert.equal(stripNotice(read('src/styles.css')), originalStyle);
   let app = stripNotice(read('src/app.js'));
   let index = read('src/index.html');
+  // Unlike verbatim extractions, the XML coordinator is reorganized into
+  // objects. Reverse only this exact, declared integration block; its behavior
+  // is checked against the original coordinator and real browser engines.
+  for (const { start, end, replacement, module } of JSON.parse(read('tests/refactors.json'))) {
+    const from = originalScript.indexOf(start), to = originalScript.indexOf(end, from);
+    assert.ok(from >= 0 && to > from);
+    assert.equal(app.split(replacement).length, 2, 'exactly one workflow adapter');
+    app = app.replace(replacement, () => originalScript.slice(from, to));
+    const tag = `<script src="${module}"></script>\n  `;
+    assert.equal(index.split(tag).length, 2);
+    assert.ok(index.indexOf(tag) < index.indexOf('<script src="app.js">'));
+    index = index.replace(tag, '');
+  }
   for (const extraction of JSON.parse(read('tests/extractions.json'))) {
     let preserved = '';
     for (const { start, end, replacement } of extraction.blocks) {

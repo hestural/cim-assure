@@ -1,12 +1,13 @@
 # Current architecture — incremental modernization
 
-The original evaluation application is preserved unchanged in `baseline/cim-assure-eval.html`. The working application under `src/` has six files, but most behavior still lives together in `app.js`. This is the first step of source separation, not a completed feature-by-feature modularization.
+The original evaluation application is preserved unchanged in `baseline/cim-assure-eval.html`. The working application under `src/` has seven files, but most behavior still lives together in `app.js`. This is the first step of source separation, not a completed feature-by-feature modularization.
 
 | File | Current responsibility |
 | --- | --- |
 | `index.html` | Page markup, embedded RDF worker source, evaluation expiry script, script/style loading |
 | `styles.css` | Original stylesheet and embedded font |
 | `app.js` | Most original application logic: parsing, validation, rule packs, state, UI, storage, and exports |
+| `xml-workflow.js` | XML validation coordinator objects; composes existing XSD and Schematron engines |
 | `csv-parser.js` | Delimiter detection and CSV row parsing, called by the existing import workflows |
 | `export-utils.js` | XML escaping, CSV cell escaping, and deterministic ZIP packaging |
 | `findings-filter.js` | Extracted findings filtering, with explicit inputs and domain helpers supplied by app.js |
@@ -18,6 +19,10 @@ flowchart LR
     CSS["«component» styles.css<br/>Appearance + font"]
     APP["«component» app.js<br/>Most original application logic<br/>Parsing · validation · UI · reports"]
     FILTER["«component» findings-filter.js<br/>Findings filtering"]
+    WORKFLOW["«component» xml-workflow.js<br/>XML workflow + validator objects"]
+    APP -. inputs / outcomes .-> WORKFLOW
+    WORKFLOW -. reuses engines .-> APP
+    HTML -. loads first .-> WORKFLOW
     CSV["«component» csv-parser.js<br/>Delimiter detection · row parsing"]
     APP -. calls .-> CSV
     HTML -. loads first .-> CSV
@@ -45,4 +50,6 @@ The user supplied `Data.zip`, containing `RiskResult.xsd`, `sce-riskresult-redfl
 
 Export utilities were moved verbatim into a separate component. Existing app-level entry points delegate to it; report composition stays in `app.js`. Source integrity tests reconstruct the entire original script and HTML after reversing declared delegations, and independently check the extracted bodies against the baseline.
 
-CSV delimiter detection and row parsing are also extracted verbatim. Model construction, MiddleLink detection, validation, mapping, and UI orchestration still live in `app.js`. The six files are not six equally sized layers: most application behavior remains in the main script.
+CSV delimiter detection and row parsing are also extracted verbatim. Model construction, MiddleLink detection, validation, mapping, and UI orchestration still live in `app.js`. The seven files are not seven equally sized layers: most application behavior remains in the main script.
+
+See the [bounded XML vertical slice](xml-vertical-slice.md) for object responsibilities, UML class/sequence diagrams, acceptance criteria, and explicit exclusions. Only the XML coordinator is newly reorganized; the actual validation engines remain in `app.js`.
