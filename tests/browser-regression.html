@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>CIM Assure baseline regression</title>
+<style>body{font:16px system-ui;margin:2rem;max-width:1100px}button{padding:.7rem}pre{white-space:pre-wrap;background:#f1f4f8;padding:1rem}iframe{width:48%;height:280px;border:1px solid #aaa} .pass{color:#176b39}.fail{color:#a01818}</style>
+<h1>Original vs modernized application</h1>
+<p>Runs the supplied RiskResult XML, XSD and Schematron through both applications. Compares findings, severity filters and exported CSV/JSON. Use a fresh localhost port to isolate existing browser storage. No input data is sent to a server.</p>
+<button id="run">Run regression</button>
+<pre id="report" role="status">Ready</pre>
+<div id="frames"></div>
+<script src="browser-regression.js"></script>
+</html>
