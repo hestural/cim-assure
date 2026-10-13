@@ -13,5 +13,15 @@
         "replacement": "  function csvCell(v) { return CimExportUtils.csvCell(v); }\n"
       }
     ]
+  },
+  {
+    "module": "csv-parser.js",
+    "blocks": [
+      {
+        "start": "  function csvDelimiter(text) {",
+        "end": "  const ML_COMMENT =",
+        "replacement": "  function csvDelimiter(text) { return CimCsv.csvDelimiter(text); }\n  function parseCsvRows(text, delim) { return CimCsv.parseCsvRows(text, delim); }\n\n"
+      }
+    ]
   }
 ]

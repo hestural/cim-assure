@@ -16,6 +16,9 @@ package "src/ — working application" {
   component "export-utils.js\nXML, CSV and ZIP output primitives" as Export
   Page ..> Export : loads before app.js
   App ..> Export : escapes values / packages archives
+  component "csv-parser.js\nDelimiter detection and row parsing" as Csv
+  Page ..> Csv : loads before app.js
+  App ..> Csv : parses delimited input
   Page ..> Styles : loads
   Page ..> App : loads
   Page ..> Filter : loads before app.js
