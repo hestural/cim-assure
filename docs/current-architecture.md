@@ -1,12 +1,15 @@
-# Current architecture — initial modernization
+# Current architecture — incremental modernization
 
-The original evaluation application is preserved unchanged in `baseline/cim-assure-eval.html`. The working application under `src/` has four files, but most behavior still lives together in `app.js`. This is the first step of source separation, not a completed feature-by-feature modularization.
+The original evaluation application is preserved unchanged in `baseline/cim-assure-eval.html`. The working application under `src/` has seven files, but most behavior still lives together in `app.js`. This is the first step of source separation, not a completed feature-by-feature modularization.
 
 | File | Current responsibility |
 | --- | --- |
 | `index.html` | Page markup, embedded RDF worker source, evaluation expiry script, script/style loading |
 | `styles.css` | Original stylesheet and embedded font |
 | `app.js` | Most original application logic: parsing, validation, rule packs, state, UI, storage, and exports |
+| `xml-workflow.js` | XML validation coordinator objects; composes existing XSD and Schematron engines |
+| `csv-parser.js` | Delimiter detection and CSV row parsing, called by the existing import workflows |
+| `export-utils.js` | XML escaping, CSV cell escaping, and deterministic ZIP packaging |
 | `findings-filter.js` | Extracted findings filtering, with explicit inputs and domain helpers supplied by app.js |
 
 ```mermaid
@@ -16,6 +19,16 @@ flowchart LR
     CSS["«component» styles.css<br/>Appearance + font"]
     APP["«component» app.js<br/>Most original application logic<br/>Parsing · validation · UI · reports"]
     FILTER["«component» findings-filter.js<br/>Findings filtering"]
+    WORKFLOW["«component» xml-workflow.js<br/>XML workflow + validator objects"]
+    APP -. inputs / outcomes .-> WORKFLOW
+    WORKFLOW -. reuses engines .-> APP
+    HTML -. loads first .-> WORKFLOW
+    CSV["«component» csv-parser.js<br/>Delimiter detection · row parsing"]
+    APP -. calls .-> CSV
+    HTML -. loads first .-> CSV
+    EXPORT["«component» export-utils.js<br/>XML · CSV · ZIP utilities"]
+    APP -. calls .-> EXPORT
+    HTML -. loads first .-> EXPORT
     HTML -. loads .-> CSS
     HTML -. loads .-> APP
     HTML -. loads first .-> FILTER
@@ -34,3 +47,9 @@ The stylesheet and main script moved out of the single HTML file. Findings filte
 ## Named dataset archive
 
 The user supplied `Data.zip`, containing `RiskResult.xsd`, `sce-riskresult-redflags.sch`, and `UseCase1-RiskResults.xml`. Unchanged copies now live in `tests/fixtures/risk-results/`. Both original and modernized applications produce 3 warnings and 13/13 rules run. The browser regression harness compares findings, severity filters, coverage, and CSV/JSON exports. See the fixture README for exclusions and instructions.
+
+Export utilities were moved verbatim into a separate component. Existing app-level entry points delegate to it; report composition stays in `app.js`. Source integrity tests reconstruct the entire original script and HTML after reversing declared delegations, and independently check the extracted bodies against the baseline.
+
+CSV delimiter detection and row parsing are also extracted verbatim. Model construction, MiddleLink detection, validation, mapping, and UI orchestration still live in `app.js`. The seven files are not seven equally sized layers: most application behavior remains in the main script.
+
+See the [bounded XML vertical slice](xml-vertical-slice.md) for object responsibilities, UML class/sequence diagrams, acceptance criteria, and explicit exclusions. Only the XML coordinator is newly reorganized; the actual validation engines remain in `app.js`.

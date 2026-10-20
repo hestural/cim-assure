@@ -41,6 +41,24 @@ test('source extraction preserves the baseline apart from declared delegations',
     index = index.replace(tag, '');
   }
 
+  for (const extraction of JSON.parse(read('tests/extractions.json'))) {
+    let preserved = '';
+    for (const { start, end, replacement } of extraction.blocks) {
+      const from = originalScript.indexOf(start);
+      const to = originalScript.indexOf(end, from);
+      assert.ok(from >= 0 && to > from, 'baseline boundaries exist');
+      const block = originalScript.slice(from, to);
+      assert.equal(app.split(replacement).length, 2, 'exactly one delegation');
+      app = app.replace(replacement, () => block);
+      preserved += block;
+    }
+    const module = read('src/' + extraction.module).replace(/\r\n/g, '\n');
+    assert.equal(module.split('// BEGIN PRESERVED BASELINE\n')[1].split('  // END PRESERVED BASELINE')[0], preserved);
+    const tag = `<script src="${extraction.module}"></script>\n  `;
+    assert.equal(index.split(tag).length, 2, 'exactly one module loader');
+    assert.ok(index.indexOf(tag) < index.indexOf('<script src="app.js">'), 'module loads before callers');
+    index = index.replace(tag, '');
+  }
   assert.match(app, /return CimFindingsFilter\.filterFindings/);
   assert.equal(app.replace(/  function filteredResults\(\) \{[\s\S]*?\n  \}/, originalFilter), originalScript);
   const reconstructed = index
