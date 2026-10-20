@@ -105,14 +105,38 @@ function summarizeError(run) {
   return { findings: run.rows.map(identity), errors: run.errors };
 }
 
+// Calls the application's parse functions directly with the real browser
+// DOMParser. In src/ these delegate to the classes in src/parsers/; in the
+// baseline they are the original functions. Maps of DOM nodes are reduced to
+// their keys because nodes from two frames cannot be compared by identity.
+function parserSnapshot(win, fixtures) {
+  const attempt = run => { try { return { value: copy(run()) }; } catch (error) { return { error: error.message }; } };
+  const model = m => ({
+    complexTypes: [...m.complexTypes.keys()], simpleTypes: [...m.simpleTypes], globalEls: [...m.globalEls.keys()],
+    groupDefs: [...m.groupDefs.keys()], attrGroupDefs: [...m.attrGroupDefs.keys()], targetNs: m.targetNs, effCacheSize: m.effCache.size
+  });
+  const targetNs = (fixtures.xsdText.match(/targetNamespace\s*=\s*["']([^"']+)["']/) || [])[1] || '';
+  return {
+    usesParserClasses: ['CimXmlParser', 'CimXsdParser', 'CimSchematronParser'].every(name => typeof win[name] === 'function'),
+    xml: attempt(() => win.parseXmlDoc(fixtures.dataText).getElementsByTagName('*').length),
+    malformedXml: attempt(() => win.parseXmlDoc(MALFORMED.xml)),
+    xsd: attempt(() => model(win.parseXsdModel(fixtures.xsdText))),
+    malformedXsd: attempt(() => model(win.parseXsdModel(MALFORMED.xsd))),
+    schematron: attempt(() => win.compileSchematron(fixtures.schText, targetNs)),
+    schematronWithoutNamespace: attempt(() => win.compileSchematron(fixtures.schText, '')),
+    malformedSchematron: attempt(() => win.compileSchematron('<schema xmlns="http://purl.oclc.org/dsdl/schematron"><pattern>', ''))
+  };
+}
+
 // Runs every case against one application, in order, in the same frame.
 async function exerciseApp(win, fixtures) {
+  const parsers = parserSnapshot(win, fixtures);
   const valid = await exerciseValid(win, fixtures);
   const malformedXml = await validate(win, { ...fixtures, dataText: MALFORMED.xml });
   const malformedXsd = await validate(win, { ...fixtures, xsdText: MALFORMED.xsd });
   const malformedSchematron = await validate(win, { ...fixtures, schText: MALFORMED.schematron });
   const recovery = await exerciseValid(win, fixtures);
-  return { valid, malformedXml, malformedXsd, malformedSchematron, recovery };
+  return { parsers, valid, malformedXml, malformedXsd, malformedSchematron, recovery };
 }
 
 async function runRegression() {
@@ -124,6 +148,11 @@ async function runRegression() {
   // Sequential execution makes failures attributable to one version.
   const baseline = await exerciseApp(await loadApp('../baseline/cim-assure-eval.html'), fixtures);
   const current = await exerciseApp(await loadApp('../src/'), fixtures);
+  check(current.parsers.usesParserClasses, 'src/ did not load the parser classes');
+  check(!baseline.parsers.usesParserClasses, 'baseline unexpectedly defines the parser classes');
+  for (const key of Object.keys(current.parsers).filter(key => key !== 'usesParserClasses')) {
+    equal(baseline.parsers[key], current.parsers[key], 'parser output ' + key);
+  }
   for (const key of ['rows', 'filters', 'coverage', 'csv', 'json']) {
     equal(baseline.valid[key], current.valid[key], key);
     equal(baseline.recovery[key], current.recovery[key], 'recovery ' + key);
@@ -132,13 +161,27 @@ async function runRegression() {
     equal(baseline[key], current[key], key);
     check(current[key].rows.length > 0, key + ' produced no finding');
   }
+  const { parsers } = current;
   return {
+    parsers: {
+      usesParserClasses: parsers.usesParserClasses,
+      xmlElements: parsers.xml.value,
+      malformedXmlRejected: Boolean(parsers.malformedXml.error),
+      xsdTargetNs: parsers.xsd.value.targetNs,
+      xsdGlobalElements: parsers.xsd.value.globalEls,
+      xsdComplexTypes: parsers.xsd.value.complexTypes.length,
+      xsdSimpleTypes: parsers.xsd.value.simpleTypes.length,
+      malformedXsdRejected: Boolean(parsers.malformedXsd.error),
+      schematronRules: parsers.schematron.value.meta.map(m => m.id + ' (' + m.severity + ')'),
+      schematronEnabled: parsers.schematron.value.enabledIds,
+      malformedSchematronRejected: Boolean(parsers.malformedSchematron.error)
+    },
     valid: summarizeValid(current.valid),
     malformedXml: summarizeError(current.malformedXml),
     malformedXsd: summarizeError(current.malformedXsd),
     malformedSchematron: summarizeError(current.malformedSchematron),
     recovery: summarizeValid(current.recovery),
-    comparisons: ['all findings', 'four severity filter states', 'rule coverage', 'CSV bytes', 'JSON findings and counts',
+    comparisons: ['parser output: XML, XSD model, compiled Schematron XSLT and metadata, including malformed input', 'all findings', 'four severity filter states', 'rule coverage', 'CSV bytes', 'JSON findings and counts',
       'malformed XML, XSD and Schematron findings and error text', 'recovery with valid inputs'],
     exclusions: ['CSV Generated timestamp', 'JSON run metadata', 'HTML/DOCX report rendering', 'file-picker interaction', 'large-model performance']
   };

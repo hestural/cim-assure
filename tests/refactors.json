@@ -1,0 +1,37 @@
+[
+  {
+    "module": "parsers/xml-parser.js",
+    "blocks": [
+      {
+        "start": "  function parseXmlDoc(text) {",
+        "end": "  function parseRdfXml(text) {",
+        "replacement": "  const XML_PARSER = new CimXmlParser(xmlDocOf);\n  function parseXmlDoc(text) { return XML_PARSER.parse(text); }\n"
+      }
+    ]
+  },
+  {
+    "module": "parsers/xsd-parser.js",
+    "blocks": [
+      {
+        "start": "  function readRestriction(st) {",
+        "end": "  const XSI = ",
+        "replacement": "  const XSD_PARSER = new CimXsdParser(XML_PARSER);\n  function readRestriction(st) { return XSD_PARSER.readRestriction(st); }\n\n"
+      },
+      {
+        "start": "  function parseXsdModel(text) {",
+        "end": "  const XSD_CATEGORIES = [",
+        "replacement": "  function parseXsdModel(text) { return XSD_PARSER.parse(text); }\n"
+      }
+    ]
+  },
+  {
+    "module": "parsers/schematron-parser.js",
+    "blocks": [
+      {
+        "start": "  const SCH_NOT_REF = ",
+        "end": "  function runSchematron(xmlDoc) {",
+        "replacement": "  const SCHEMATRON_PARSER = new CimSchematronParser(XML_PARSER, { isRuleEnabled: id => ruleEnabled(id) });\n  function compileSchematron(text, qualifyNs) { return SCHEMATRON_PARSER.compile(text, qualifyNs); }\n"
+      }
+    ]
+  }
+]

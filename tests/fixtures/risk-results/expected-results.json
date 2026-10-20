@@ -1,5 +1,24 @@
 {
   "_note": "Recorded output of the original evaluation build for the three supplied files. Parser error text comes from the browser, so those findings use messagePattern (a regular expression); all other findings pin the exact message.",
+  "parsers": {
+    "usesParserClasses": true,
+    "xmlElements": 3591,
+    "malformedXmlRejected": true,
+    "xsdTargetNs": "http://www.sce.com/2020/03/RiskResult",
+    "xsdGlobalElements": [
+      "RiskResult"
+    ],
+    "xsdComplexTypes": 59,
+    "xsdSimpleTypes": 23,
+    "malformedXsdRejected": true,
+    "schematronRules": [
+      "SCE-RISK-TX-WORK-10MI (warning)"
+    ],
+    "schematronEnabled": [
+      "SCE-RISK-TX-WORK-10MI"
+    ],
+    "malformedSchematronRejected": true
+  },
   "valid": {
     "coverage": "13/13",
     "severityCounts": {

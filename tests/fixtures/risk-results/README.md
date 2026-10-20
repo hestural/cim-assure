@@ -6,7 +6,7 @@ The original evaluation build and `src/` both produce **3 warnings, 0 violations
 
 From the repository root, run `python -m http.server 8767 --bind 127.0.0.1`, open `http://127.0.0.1:8767/tests/browser-regression.html`, and click **Run regression**. Use a fresh localhost port to avoid existing application storage. The harness runs the real validation and export functions in two same-origin frames and compares findings, severity filters, coverage, CSV content (excluding its Generated timestamp), and JSON findings/counts. It does not exercise file-picker interactions or report rendering. The original evaluation expiry remains effective.
 
-The same harness also runs one malformed XML, one malformed XSD and one malformed Schematron input, then the valid files again to confirm recovery. Baseline and `src/` must match exactly in every case.
+Before validating, the harness also calls each version's XML, XSD and Schematron parse functions directly (in `src/` these are the classes in `src/parsers/`) and requires identical output, including for malformed input. The same harness also runs one malformed XML, one malformed XSD and one malformed Schematron input, then the valid files again to confirm recovery. Baseline and `src/` must match exactly in every case.
 
 `npm test` runs this harness automatically through `tests/browser-regression.test.cjs`, using headless Chromium, Chrome or Edge (set `BROWSER_BIN` to choose one). In CI, or with `REQUIRE_BROWSER_TESTS=1`, a missing browser fails the run. Locally without a browser, the test is reported as skipped, not passed. Expected findings are recorded in `expected-results.json`; set `PRINT_BROWSER_SUMMARY=1` to print the actual summary when updating it.
 

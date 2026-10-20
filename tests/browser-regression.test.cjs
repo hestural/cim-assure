@@ -135,13 +135,19 @@ async function runHarness(browserBin) {
   } finally {
     clearTimeout(timer);
     browser.removeAllListeners('exit');
-    browser.kill();
+    // Wait for the browser to exit so it no longer writes to the profile.
+    if (browser.exitCode === null && browser.signalCode === null) {
+      const stopped = new Promise(resolve => browser.once('exit', resolve));
+      browser.kill();
+      await Promise.race([stopped, new Promise(resolve => setTimeout(resolve, 5000))]);
+    }
     server.close();
-    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    // Cleanup is best effort: a leftover temporary profile must not hide the test result.
+    try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch (_) {}
   }
 }
 
-test('supplied RiskResult dataset: baseline and src give the recorded findings, errors, recovery and exports', { timeout: TIMEOUT_MS + 10000 }, async t => {
+test('supplied RiskResult dataset: baseline and src give the same parser output, findings, errors, recovery and exports', { timeout: TIMEOUT_MS + 10000 }, async t => {
   const browserBin = findBrowser();
   if (!browserBin) {
     const message = 'No Chromium/Chrome/Edge found. Set BROWSER_BIN to run the real validation engines.';
@@ -154,6 +160,10 @@ test('supplied RiskResult dataset: baseline and src give the recorded findings, 
   assert.equal(report.ok, true, 'Browser harness failed: ' + report.error);
   const { summary } = report;
   if (process.env.PRINT_BROWSER_SUMMARY === '1') t.diagnostic(JSON.stringify(summary, null, 2));
+
+  // src/ parse functions run through the classes in src/parsers/ and the
+  // harness found their output identical to the baseline functions.
+  assert.deepEqual(summary.parsers, EXPECTED.parsers);
 
   // The harness compares baseline and src. These checks also pin the recorded
   // result, so a change that breaks both versions in the same way still fails.

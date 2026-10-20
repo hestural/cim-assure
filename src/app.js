@@ -271,13 +271,8 @@
     return new DOM_PARSER().parseFromString(text, "application/xml");
   }
 
-  function parseXmlDoc(text) {
-    const doc = xmlDocOf(text);
-    const err = doc.querySelector("parsererror");
-
-    if (err) throw new Error(err.textContent.replace(/\s+/g, " ").trim());
-    return doc;
-  }
+  const XML_PARSER = new CimXmlParser(xmlDocOf);
+  function parseXmlDoc(text) { return XML_PARSER.parse(text); }
   function parseRdfXml(text) {
     const g = new Graph();
     let iriFixups = 0;
@@ -5046,21 +5041,8 @@ function ddlToJsonSchema(model, opts = {}) {
 
   const FACET_NUM = ["minInclusive", "maxInclusive", "minExclusive", "maxExclusive"];
   const FACET_LEN = ["length", "minLength", "maxLength"];
-  function readRestriction(st) {
-    const empty = { enums: [], pattern: "", base: "", facets: {} };
-    const r = xsFirst(st, "restriction");
-    if (!r) return empty;
-    const enums = xsKids(r).filter(c => c.localName === "enumeration").map(c => c.getAttribute("value"));
-    const patt = xsKids(r).find(c => c.localName === "pattern");
-    const facets = {};
-    for (const c of xsKids(r)) {
-      if (FACET_NUM.includes(c.localName) || FACET_LEN.includes(c.localName)) {
-        const v = c.getAttribute("value");
-        if (v != null && v !== "") facets[c.localName] = v;
-      }
-    }
-    return { enums, pattern: patt ? patt.getAttribute("value") : "", base: localPart(r.getAttribute("base") || ""), facets };
-  }
+  const XSD_PARSER = new CimXsdParser(XML_PARSER);
+  function readRestriction(st) { return XSD_PARSER.readRestriction(st); }
 
   const XSI = "http://www.w3.org/2001/XMLSchema-instance";
   function isNilled(el) {
@@ -5191,19 +5173,7 @@ function ddlToJsonSchema(model, opts = {}) {
     if (ref && model && model.globalEls && model.globalEls.get(ref)) { const g = model.globalEls.get(ref); if (g !== decl) return elementType(g, model); }
     return { typeName: "", inlineCt: null };
   }
-  function parseXsdModel(text) {
-    const doc = parseXmlDoc(text); const complexTypes = new Map(), simpleTypes = new Map(), globalEls = new Map();
-    for (const ct of doc.getElementsByTagNameNS(XS, "complexType")) { const n = ct.getAttribute("name"); if (n && !complexTypes.has(n)) complexTypes.set(n, ct); }
-    for (const st of doc.getElementsByTagNameNS(XS, "simpleType")) { const n = st.getAttribute("name"); if (n && !simpleTypes.has(n)) simpleTypes.set(n, readRestriction(st)); }
-    for (const el of xsKids(doc.documentElement)) if (el.localName === "element" && el.getAttribute("name")) globalEls.set(el.getAttribute("name"), el);
-
-    const groupDefs = new Map(), attrGroupDefs = new Map();
-    for (const g of doc.getElementsByTagNameNS(XS, "group")) { const n = g.getAttribute("name"); if (n && !groupDefs.has(n)) groupDefs.set(n, g); }
-    for (const g of doc.getElementsByTagNameNS(XS, "attributeGroup")) { const n = g.getAttribute("name"); if (n && !attrGroupDefs.has(n)) attrGroupDefs.set(n, g); }
-
-    const targetNs = (doc.documentElement && doc.documentElement.getAttribute("targetNamespace")) || "";
-    return { complexTypes, simpleTypes, globalEls, groupDefs, attrGroupDefs, targetNs, effCache: new Map() };
-  }
+  function parseXsdModel(text) { return XSD_PARSER.parse(text); }
   const XSD_CATEGORIES = [
     { id: "XSD-STRUCTURE", title: "Element structure / occurrence" }, { id: "XSD-UNEXPECTED", title: "Unexpected / undeclared elements" },
     { id: "XSD-REQUIRED", title: "Required attributes" }, { id: "XSD-ENUM", title: "Enumeration constraints" },
@@ -5322,72 +5292,8 @@ function ddlToJsonSchema(model, opts = {}) {
 
   function ruleTitleFor(id) { const c = XSD_CATEGORIES.find(x => x.id === id); if (c) return c.title; const m = (SCH_META || []).find(x => x.id === id); return m ? m.title : id; }
 
-  const SCH_NOT_REF = "[not((@ref or @*[local-name()='resource']) and not(*) and not(normalize-space()))]";
-  function contextToXPath(context) {
-    return context.split("|").map(s => { s = s.trim(); if (s.startsWith("/") || s.startsWith("descendant")) return s; const m = s.match(/^([\w.\-]+)(.*)$/); return m ? `//*[local-name()='${m[1]}']${SCH_NOT_REF}${m[2]}` : "//" + s; }).join(" | ");
-  }
-
-  function parseSchNs(doc) {
-    const map = new Map();
-    for (const ns of doc.getElementsByTagNameNS(SCH, "ns")) {
-      const p = ns.getAttribute("prefix"), u = ns.getAttribute("uri");
-      if (p && u && p !== "xsl") map.set(p, u);
-    }
-    return map;
-  }
-
-  function expandSchPrefixes(expr, nsMap) {
-    if (!expr || !nsMap || !nsMap.size) return expr;
-    let out = expr;
-    for (const [p, uri] of nsMap) {
-      const u = String(uri).replace(/'/g, "&apos;");
-      out = out.replace(new RegExp("@" + p + ":([\\w.\\-]+)", "g"), (_, ln) => `@*[local-name()='${ln}']`);
-      out = out.replace(new RegExp("(^|[^\\w@:.\\-])" + p + ":([\\w.\\-]+)", "g"), (_, pre, ln) => `${pre}*[local-name()='${ln}' and (namespace-uri()='${u}' or namespace-uri()='')]`);
-    }
-    return out;
-  }
-
-  function qualifyXPathNs(xpath, ns) {
-    if (!ns) return xpath;
-    const nsc = `(namespace-uri()='${ns.replace(/'/g, "&apos;")}' or namespace-uri()='')`;
-    return xpath.replace(/local-name\(\)\s*=\s*(['"])([^'"]+)\1/g, (mm, q, name) => `local-name()=${q}${name}${q} and ${nsc}`);
-  }
-  function messageToXslt(a, nsMap) {
-    let out = "";
-    for (const node of a.childNodes) {
-      if (node.nodeType === 3) out += `<xsl:text>${xmlTextEsc(node.nodeValue)}</xsl:text>`;
-      else if (node.nodeType === 1 && node.namespaceURI === SCH) { if (node.localName === "value-of") out += `<xsl:value-of select="${attrEsc(expandSchPrefixes(node.getAttribute("select") || "", nsMap))}"/>`; else if (node.localName === "name") out += `<xsl:value-of select="name()"/>`; else out += `<xsl:text>${xmlTextEsc(node.textContent)}</xsl:text>`; }
-    }
-    return out;
-  }
-  function messageText(a) { return a.textContent.replace(/\s+/g, " ").trim(); }
-  function mapSeverity(role, isReport) { role = (role || "").toLowerCase(); if (["error", "fatal", "assert"].includes(role)) return "error"; if (["warn", "warning"].includes(role)) return "warning"; if (["info", "information", "hint"].includes(role)) return "info"; return isReport ? "info" : "error"; }
-  function compileSchematron(text, qualifyNs) {
-    const doc = parseXmlDoc(text); const meta = []; let auto = 0, body = "";
-    const nsMap = parseSchNs(doc);
-
-    const qNs = nsMap.size ? "" : qualifyNs;
-    const prep = (expr) => qualifyXPathNs(expandSchPrefixes(expr, nsMap), qNs);
-    for (const pattern of doc.getElementsByTagNameNS(SCH, "pattern")) {
-      const pid = pattern.getAttribute("id") || "";
-      for (const rule of Array.from(pattern.children).filter(c => c.localName === "rule" && c.namespaceURI === SCH)) {
-        const context = rule.getAttribute("context"); if (!context) continue; let inner = ""; const ruleIds = [];
-        for (const a of Array.from(rule.children).filter(c => (c.localName === "assert" || c.localName === "report") && c.namespaceURI === SCH)) {
-          const isReport = a.localName === "report", test = a.getAttribute("test"); if (!test) continue;
-          const id = a.getAttribute("id") || pid || ("SCH-" + (++auto)), sev = mapSeverity(a.getAttribute("role") || a.getAttribute("flag"), isReport), cond = prep(isReport ? test : `not(${test})`), msg = messageToXslt(a, nsMap);
-          if (!meta.some(m => m.id === id)) meta.push({ id, family: "Schematron", severity: sev, layer: "Business rule", title: messageText(a).slice(0, 90) || id, description: messageText(a) });
-          if (!ruleEnabled(id)) continue;
-          if (!ruleIds.includes(id)) ruleIds.push(id);
-          inner += `<xsl:if test="${attrEsc(cond)}"><finding id="${attrEsc(id)}" severity="${sev}"><xsl:attribute name="asset"><xsl:value-of select="(@id | @mRID | *[local-name()='mRID'][normalize-space()] | .//*[local-name()='mRID'][normalize-space()])[1]"/></xsl:attribute><xsl:attribute name="layer"><xsl:value-of select="@layer"/></xsl:attribute>${msg}</finding></xsl:if>`;
-        }
-
-        if (inner) body += `<xsl:for-each select="${attrEsc(qualifyXPathNs(contextToXPath(expandSchPrefixes(context, nsMap)), qNs))}"><matched ids="${attrEsc(ruleIds.join("|"))}"/>${inner}</xsl:for-each>`;
-      }
-    }
-    const xslt = `<?xml version="1.0" encoding="UTF-8"?>\n<xsl:stylesheet version="1.0" xmlns:xsl="${XSLT_NS}"><xsl:output method="xml" omit-xml-declaration="yes"/><xsl:template match="/"><findings>${body}</findings></xsl:template></xsl:stylesheet>`;
-    const enabledIds = meta.filter(m => ruleEnabled(m.id)).map(m => m.id);
-    return { xslt, meta, enabledIds };
-  }
+  const SCHEMATRON_PARSER = new CimSchematronParser(XML_PARSER, { isRuleEnabled: id => ruleEnabled(id) });
+  function compileSchematron(text, qualifyNs) { return SCHEMATRON_PARSER.compile(text, qualifyNs); }
   function runSchematron(xmlDoc) {
     try {
 
