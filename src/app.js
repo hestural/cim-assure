@@ -3926,56 +3926,8 @@ un:Cim_Phase a sh:NodeShape ;
     return XSD_MODEL;
   }
 
-  const XML_ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
-  const xesc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => XML_ESC[c])
-
-    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, "");
-  const utf8 = (s) => new TextEncoder().encode(s);
-
-  let CRC_TABLE = null;
-  function crcTable() {
-    if (CRC_TABLE) return CRC_TABLE;
-    const t = new Uint32Array(256);
-    for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); t[i] = c >>> 0; }
-    return (CRC_TABLE = t);
-  }
-  function crc32(bytes) {
-    const t = crcTable(); let c = 0xFFFFFFFF;
-    for (let i = 0; i < bytes.length; i++) c = t[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
-    return (c ^ 0xFFFFFFFF) >>> 0;
-  }
-
-  function zipStore(files) {
-
-    const enc = files.map(f => ({ name: utf8(f.name), data: f.data ? f.data : utf8(f.text) }));
-    let size = 0;
-    for (const f of enc) size += 30 + f.name.length + f.data.length + 46 + f.name.length;
-    size += 22;
-    const out = new Uint8Array(size), dv = new DataView(out.buffer);
-    let off = 0;
-    const u16 = (v) => { dv.setUint16(off, v, true); off += 2; };
-    const u32 = (v) => { dv.setUint32(off, v >>> 0, true); off += 4; };
-    const raw = (b) => { out.set(b, off); off += b.length; };
-    const entries = [];
-    for (const f of enc) {
-      const crc = crc32(f.data), local = off;
-      u32(0x04034b50); u16(20); u16(0); u16(0); u16(0); u16(0);
-      u32(crc); u32(f.data.length); u32(f.data.length);
-      u16(f.name.length); u16(0);
-      raw(f.name); raw(f.data);
-      entries.push({ f, crc, local });
-    }
-    const cdStart = off;
-    for (const e of entries) {
-      u32(0x02014b50); u16(20); u16(20); u16(0); u16(0); u16(0); u16(0);
-      u32(e.crc); u32(e.f.data.length); u32(e.f.data.length);
-      u16(e.f.name.length); u16(0); u16(0); u16(0); u16(0); u32(0); u32(e.local);
-      raw(e.f.name);
-    }
-    const cdSize = off - cdStart;
-    u32(0x06054b50); u16(0); u16(0); u16(entries.length); u16(entries.length); u32(cdSize); u32(cdStart); u16(0);
-    return out;
-  }
+  const xesc = CimExportUtils.xesc;
+  function zipStore(files) { return CimExportUtils.zipStore(files); }
 
   const W_NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
   const DRAW_NS = 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
@@ -5490,37 +5442,32 @@ function ddlToJsonSchema(model, opts = {}) {
     const kind = is.family === "Schematron" ? "rule" : "structure";
     return { severity: sev, kind, focus: is.asset || "-", focusTerm: null, path: is.ruleId || is.family, value: is.line ? "line " + is.line : "—", valueTerm: null, message: is.message };
   }
+  const xmlWorkflow = new CimXmlWorkflow.XmlValidationWorkflow({
+    parseDocument: dataDoc,
+    xsd: new CimXmlWorkflow.XsdValidator({
+      schema: () => { const model = xsdModel(); return { model, error: XSD_MODEL_ERR }; },
+      validate: validateXsd,
+      categoryCount: () => XSD_CATEGORIES.length
+    }),
+    schematron: new CimXmlWorkflow.SchematronValidator({
+      validate: runSchematron,
+      validateConnectivity: runScimEquipTerminal,
+      metadata: () => SCH_META,
+      setMetadata: value => { SCH_META = value; }
+    }),
+    lineMap: buildLineMap,
+    missingMridLines: equipMissingMridLines,
+    toFinding: xmlIssueToResult,
+    mergeFindings: native => native.concat(logFindingsForMerge(), importedFindingsForMerge(native))
+  });
   function runXmlValidation() {
     persistSession();
     $("dataError").textContent = ""; $("xsdError").textContent = ""; $("schError").textContent = "";
-    let xmlDoc;
-    try { xmlDoc = dataDoc(); }
-    catch (e) { $("dataError").textContent = "XML: " + e.message; state.results = [{ severity: "Violation", kind: "structure", focus: "document", focusTerm: null, path: "XML-PARSE", value: "", valueTerm: null, message: e.message }]; finishXml(0); return; }
-    const model = xsdModel(), xsdErr = XSD_MODEL_ERR;
-    if (!model && xsdErr) $("xsdError").textContent = "XSD: " + xsdErr;
-    let issues = [];
-    if (model) issues = issues.concat(validateXsd(model, xmlDoc));
-    else if ($("xsdText").value.trim()) issues.push({ ruleId: "XSD-SCHEMA", ruleTitle: "XSD schema error", severity: "error", family: "XSD", asset: "schema", message: "The XSD could not be parsed, so the document could not be validated against it" + (xsdErr ? ": " + xsdErr : "."), layer: "Schema" });
-    if ($("schText").value.trim()) issues = issues.concat(runSchematron(xmlDoc));
-    else SCH_META = [];
-
-    const scimRefIssues = runScimEquipTerminal(xmlDoc);
-    if (scimRefIssues.length || /SCIM-2026|scim-2026-core-equipment-connectivity/i.test($("schText").value)) {
-      if (!SCH_META.some(m => m.id === "SCIM-2026-EQUIP-TERMINAL")) SCH_META = SCH_META.concat([{ id: "SCIM-2026-EQUIP-TERMINAL", family: "Schematron", severity: "error", layer: "Business rule", title: "Equipment referenced by a Terminal", description: "Every ConductingEquipment mRID must appear in some Terminal.conductingEquipmentId (indexed referential check)." }]);
-    }
-    issues = issues.concat(scimRefIssues);
-    const dataText = $("dataText").value, lineMap = buildLineMap(dataText);
-    issues.forEach(is => is.line = lineMap[is.asset] || null);
-
-    if (issues.some(is => is.ruleId === "SCIM-2026-MRID")) {
-      const missLines = equipMissingMridLines(dataText);
-      let mi = 0;
-      for (const is of issues) if (is.ruleId === "SCIM-2026-MRID" && mi < missLines.length) is.line = missLines[mi++];
-    }
-    const natXml = issues.map(xmlIssueToResult);
-    state.results = natXml.concat(logFindingsForMerge(), importedFindingsForMerge(natXml));
-    const ruleCount = (model ? XSD_CATEGORIES.length : 0) + (SCH_META ? SCH_META.length : 0);
-    finishXml(ruleCount);
+    const result = xmlWorkflow.run({ dataText: $("dataText").value, xsdText: $("xsdText").value, schText: $("schText").value });
+    $("dataError").textContent = result.errors.data;
+    $("xsdError").textContent = result.errors.xsd;
+    state.results = result.findings;
+    finishXml(result.ruleCount);
   }
   function finishXml(ruleCount) {
     $("shapeCount").textContent = ruleCount.toLocaleString();
@@ -9395,30 +9342,8 @@ function ddlToJsonSchema(model, opts = {}) {
   const TAB_NAME_COLS = ["name", "label", "title", "description", "desc"];
   function tabBaseName() { const n = ($("dataFileName").textContent || "").trim(); const b = n.replace(/\.[^.]+$/, ""); return (b && b !== "No file loaded") ? b : "records"; }
 
-  function csvDelimiter(text) {
-    const first = (text.match(/^[^\n]*/) || [""])[0];
-    let best = ",", bestN = -1;
-    for (const d of [",", ";", "\t", "|"]) { const n = first.split(d).length - 1; if (n > bestN) { bestN = n; best = d; } }
-    return bestN > 0 ? best : ",";
-  }
-  function parseCsvRows(text, delim) {
-    const rows = []; let row = [], field = "", i = 0, q = false; const s = text.replace(/^﻿/, "");
-    const pushF = () => { row.push(field); field = ""; }; const pushR = () => { pushF(); rows.push(row); row = []; };
-    while (i < s.length) {
-      const c = s[i];
-      if (q) {
-        if (c === '"') { if (s[i + 1] === '"') { field += '"'; i += 2; continue; } q = false; i++; continue; }
-        field += c; i++; continue;
-      }
-      if (c === '"') { q = true; i++; continue; }
-      if (c === delim) { pushF(); i++; continue; }
-      if (c === "\r") { i++; continue; }
-      if (c === "\n") { pushR(); i++; continue; }
-      field += c; i++;
-    }
-    if (field.length || row.length) pushR();
-    return rows.filter(r => r.length > 1 || (r.length === 1 && r[0].trim() !== ""));
-  }
+  function csvDelimiter(text) { return CimCsv.csvDelimiter(text); }
+  function parseCsvRows(text, delim) { return CimCsv.parseCsvRows(text, delim); }
 
   const ML_COMMENT = /^\s*(?:[;#!]|\/\/)/;
   const ML_SECTION = /^\[?\s*([A-Za-z][\w .\-]{0,48})\s*\]?$/;
@@ -22898,11 +22823,7 @@ function ddlToJsonSchema(model, opts = {}) {
   }
   function readinessBaseStem() { return readinessFileStem().replace(/-data-readiness$/, ""); }
 
-  function csvCell(v) {
-    let t = String(v == null ? "" : v);
-    if (/^[=+\-@\t\r]/.test(t) && !(t.trim() !== "" && isFinite(Number(t)))) t = "'" + t;
-    return '"' + t.replace(/"/g, '""') + '"';
-  }
+  function csvCell(v) { return CimExportUtils.csvCell(v); }
   function exportQualityLogCsv() {
     const rows = buildQualityLog(); if (!rows.length) { alert("No data-quality issues to log — the data looks clean."); return; }
     const cell = csvCell;

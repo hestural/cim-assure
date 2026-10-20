@@ -7,8 +7,8 @@ Incremental modernization of the supplied CIM Assure v2.177.2 evaluation build f
 | Folder | Purpose |
 | --- | --- |
 | `baseline/` | Unmodified supplied application, provenance, and SHA-256 |
-| `src/` | Working application: HTML shell, stylesheet, main script, and extracted findings filter |
-| `tests/` | Baseline integrity, source extraction, and findings-filter regression checks |
+| `src/` | Working application: HTML shell, stylesheet, main script, findings filter, export utilities, CSV parser, and XML workflow objects |
+| `tests/` | Baseline/source integrity, filtering, CSV/export tests, and supplied dataset browser regression |
 | `docs/` | Sprint checklist, change notes, and browser smoke-test steps |
 
 ## Run locally
@@ -34,9 +34,15 @@ npm test
 
 Tests use Node's built-in runner and have no npm dependencies. GitHub Actions runs the same commands on pushes and pull requests.
 
+## XML vertical slice
+
+The current bounded workflow is **open XML + XSD + Schematron → validate → review/filter findings → export JSON/CSV**. An object-oriented coordinator composes the existing engines. See [scope, UML and acceptance checks](docs/xml-vertical-slice.md). Most existing application code is reused.
+
 ## First modernization
 
 The original single HTML file is preserved under `baseline/`. In `src/`, the stylesheet and main application script are separate files; findings filtering is extracted behind an explicit interface and tested against the original. Search now reads updated finding values without mutating findings with a cached search string. The validation engine, RDF worker, rule packs, evaluation checks, and visual design are preserved.
+
+See [current architecture](docs/current-architecture.md), [export extraction](docs/export-extraction.md), [CSV extraction](docs/csv-extraction.md), and [dataset regression instructions](tests/fixtures/risk-results/README.md).
 
 See [modernization notes](docs/modernization.md) and the [reproducible smoke test](docs/smoke-test.md). This is an initial modularization, not a full framework migration or a completed production release.
 

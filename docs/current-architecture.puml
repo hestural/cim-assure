@@ -13,6 +13,16 @@ package "src/ — working application" {
   component "app.js\nMost original application logic\nParsing, validation, state, UI, reports" as App
   component "findings-filter.js\nFilter findings by criteria\nRead current searchable values" as Filter
 
+  component "export-utils.js\nXML, CSV and ZIP output primitives" as Export
+  Page ..> Export : loads before app.js
+  App ..> Export : escapes values / packages archives
+  component "csv-parser.js\nDelimiter detection and row parsing" as Csv
+  Page ..> Csv : loads before app.js
+  App ..> Csv : parses delimited input
+  component "xml-workflow.js\nXML coordinator and validator objects" as Workflow
+  Page ..> Workflow : loads before app.js
+  App ..> Workflow : inputs / outcomes
+  Workflow ..> App : existing engine adapters
   Page ..> Styles : loads
   Page ..> App : loads
   Page ..> Filter : loads before app.js

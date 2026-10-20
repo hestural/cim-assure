@@ -1,0 +1,8 @@
+[
+  {
+    "module": "xml-workflow.js",
+    "start": "  function runXmlValidation() {",
+    "end": "  function finishXml(ruleCount)",
+    "replacement": "  const xmlWorkflow = new CimXmlWorkflow.XmlValidationWorkflow({\n    parseDocument: dataDoc,\n    xsd: new CimXmlWorkflow.XsdValidator({\n      schema: () => { const model = xsdModel(); return { model, error: XSD_MODEL_ERR }; },\n      validate: validateXsd,\n      categoryCount: () => XSD_CATEGORIES.length\n    }),\n    schematron: new CimXmlWorkflow.SchematronValidator({\n      validate: runSchematron,\n      validateConnectivity: runScimEquipTerminal,\n      metadata: () => SCH_META,\n      setMetadata: value => { SCH_META = value; }\n    }),\n    lineMap: buildLineMap,\n    missingMridLines: equipMissingMridLines,\n    toFinding: xmlIssueToResult,\n    mergeFindings: native => native.concat(logFindingsForMerge(), importedFindingsForMerge(native))\n  });\n  function runXmlValidation() {\n    persistSession();\n    $(\"dataError\").textContent = \"\"; $(\"xsdError\").textContent = \"\"; $(\"schError\").textContent = \"\";\n    const result = xmlWorkflow.run({ dataText: $(\"dataText\").value, xsdText: $(\"xsdText\").value, schText: $(\"schText\").value });\n    $(\"dataError\").textContent = result.errors.data;\n    $(\"xsdError\").textContent = result.errors.xsd;\n    state.results = result.findings;\n    finishXml(result.ruleCount);\n  }\n"
+  }
+]
