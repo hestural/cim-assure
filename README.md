@@ -13,15 +13,19 @@ Incremental modernization of the supplied CIM Assure v2.177.2 evaluation build f
 
 ## Run locally
 
-From the repository root, with Python 3 installed:
+From the repository root, with Node.js 22 or newer:
 
 ```sh
-python -m http.server 8766 --bind 127.0.0.1
+npm start
 ```
 
-Open [the working application](http://127.0.0.1:8766/src/) or [the original baseline](http://127.0.0.1:8766/baseline/cim-assure-eval.html). Stop the server with Ctrl+C. Keep the server bound to loopback for local development.
+Open [the prototype walkthrough](http://127.0.0.1:8766/). It links to the application, the three supplied example files, the original baseline and the browser regression. Stop the server with Ctrl+C.
 
-No package installation or build step is needed. The baseline's external Leaflet, proj4, and Lucide CDN dependencies remain, so this is not a newly verified offline distribution. Use HTTP for consistent browser behavior.
+If the port is occupied, use `npm start -- --port 8767`. The server listens only on `127.0.0.1`; it serves the application and demo resources without exposing repository metadata or accepting uploads. No package installation or build step is needed.
+
+The existing Python option remains available: `python -m http.server 8766 --bind 127.0.0.1`, then open `/demo/` or `/src/` directly. Unlike the prototype launcher, Python serves the entire repository directory.
+
+The baseline's external Leaflet, proj4, and Lucide CDN dependencies remain, so this is not a newly verified offline distribution. Use HTTP for consistent browser behavior.
 
 ## Check changes
 
