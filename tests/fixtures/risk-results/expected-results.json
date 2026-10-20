@@ -1,0 +1,86 @@
+{
+  "_note": "Recorded output of the original evaluation build for the three supplied files. Parser error text comes from the browser, so those findings use messagePattern (a regular expression); all other findings pin the exact message.",
+  "valid": {
+    "coverage": "13/13",
+    "severityCounts": {
+      "Violation": 0,
+      "Warning": 3,
+      "Info": 0
+    },
+    "findings": [
+      {
+        "rule": "SCE-RISK-TX-WORK-10MI",
+        "severity": "Warning",
+        "focus": "BB-WN-00001",
+        "message": "Red flag: transformer work notification BB-WN-00001 is within 10 miles of a WildfireRiskScore location. Intersect this work history with the nearby risk score for prioritization, feature engineering, optimization, and causal analysis."
+      },
+      {
+        "rule": "SCE-RISK-TX-WORK-10MI",
+        "severity": "Warning",
+        "focus": "BB-WN-00014",
+        "message": "Red flag: transformer work notification BB-WN-00014 is within 10 miles of a WildfireRiskScore location. Intersect this work history with the nearby risk score for prioritization, feature engineering, optimization, and causal analysis."
+      },
+      {
+        "rule": "SCE-RISK-TX-WORK-10MI",
+        "severity": "Warning",
+        "focus": "BB-WN-00036",
+        "message": "Red flag: transformer work notification BB-WN-00036 is within 10 miles of a WildfireRiskScore location. Intersect this work history with the nearby risk score for prioritization, feature engineering, optimization, and causal analysis."
+      }
+    ]
+  },
+  "malformedXml": {
+    "findings": [
+      {
+        "rule": "XML-PARSE",
+        "severity": "Violation",
+        "focus": "document",
+        "messagePattern": "Opening and ending tag mismatch"
+      }
+    ],
+    "errorShownIn": [
+      "dataError"
+    ]
+  },
+  "malformedXsd": {
+    "findings": [
+      {
+        "rule": "XSD-SCHEMA",
+        "severity": "Violation",
+        "focus": "schema",
+        "messagePattern": "^The XSD could not be parsed"
+      },
+      {
+        "rule": "SCE-RISK-TX-WORK-10MI",
+        "severity": "Warning",
+        "focus": "BB-WN-00001",
+        "message": "Red flag: transformer work notification BB-WN-00001 is within 10 miles of a WildfireRiskScore location. Intersect this work history with the nearby risk score for prioritization, feature engineering, optimization, and causal analysis."
+      },
+      {
+        "rule": "SCE-RISK-TX-WORK-10MI",
+        "severity": "Warning",
+        "focus": "BB-WN-00014",
+        "message": "Red flag: transformer work notification BB-WN-00014 is within 10 miles of a WildfireRiskScore location. Intersect this work history with the nearby risk score for prioritization, feature engineering, optimization, and causal analysis."
+      },
+      {
+        "rule": "SCE-RISK-TX-WORK-10MI",
+        "severity": "Warning",
+        "focus": "BB-WN-00036",
+        "message": "Red flag: transformer work notification BB-WN-00036 is within 10 miles of a WildfireRiskScore location. Intersect this work history with the nearby risk score for prioritization, feature engineering, optimization, and causal analysis."
+      }
+    ],
+    "errorShownIn": [
+      "xsdError"
+    ]
+  },
+  "malformedSchematron": {
+    "findings": [
+      {
+        "rule": "SCH-ERROR",
+        "severity": "Violation",
+        "focus": "schema",
+        "messagePattern": "^Could not compile/run Schematron: "
+      }
+    ],
+    "errorShownIn": []
+  }
+}

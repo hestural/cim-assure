@@ -11,4 +11,8 @@ jobs:
         with:
           node-version: '22'
       - run: npm run check
+      # The browser regression test needs Chrome (preinstalled on ubuntu-latest).
+      # With REQUIRE_BROWSER_TESTS=1 a missing browser fails instead of skipping.
       - run: npm test
+        env:
+          REQUIRE_BROWSER_TESTS: '1'
