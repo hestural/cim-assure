@@ -8,7 +8,7 @@ const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const baseline = read('baseline/cim-assure-eval.html');
 const mapping = baseline.slice(baseline.indexOf('  function xmlIssueToResult(is) {'), baseline.indexOf('  function runXmlValidation() {'));
 const original = baseline.slice(baseline.indexOf('  function runXmlValidation() {'), baseline.indexOf('  function finishXml(ruleCount)'));
-const integration = JSON.parse(read('tests/refactors.json'))[0].replacement;
+const integration = JSON.parse(read('tests/refactors.json')).find(entry => entry.module === 'xml-workflow.js').blocks[0].replacement;
 const clone = value => JSON.parse(JSON.stringify(value));
 
 function runtime(code, options = {}) {

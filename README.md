@@ -7,7 +7,7 @@ Incremental modernization of the supplied CIM Assure v2.177.2 evaluation build f
 | Folder | Purpose |
 | --- | --- |
 | `baseline/` | Unmodified supplied application, provenance, and SHA-256 |
-| `src/` | Working application: HTML shell, stylesheet, main script, findings filter, export utilities, CSV parser, and XML workflow objects |
+| `src/` | Working application: HTML shell, stylesheet, main script, findings filter, export utilities, CSV parser, XML workflow objects, and XML/XSD/Schematron parser classes |
 | `tests/` | Baseline/source integrity, filtering, CSV/export tests, and supplied dataset browser regression |
 | `docs/` | Sprint checklist, change notes, and browser smoke-test steps |
 
@@ -45,6 +45,8 @@ The original single HTML file is preserved under `baseline/`. In `src/`, the sty
 See [current architecture](docs/current-architecture.md), [export extraction](docs/export-extraction.md), [CSV extraction](docs/csv-extraction.md), and [dataset regression instructions](tests/fixtures/risk-results/README.md).
 
 See [modernization notes](docs/modernization.md) and the [reproducible smoke test](docs/smoke-test.md). This is an initial modularization, not a full framework migration or a completed production release.
+
+See [parser extraction](docs/parser-extraction.md) for parser classes and automated browser coverage.
 
 ## Team workflow
 

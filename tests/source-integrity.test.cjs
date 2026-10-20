@@ -12,7 +12,7 @@ test('baseline remains byte-for-byte identical to the imported evaluation file',
   assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'), manifest.sha256);
 });
 
-test('source extraction preserves the baseline apart from explicit component delegations', () => {
+test('source extraction preserves the baseline apart from declared delegations', () => {
   const baseline = read('baseline/cim-assure-eval.html');
   const originalStyle = baseline.match(/<style>([\s\S]*?)<\/style>/)[1];
   const originalScript = baseline.match(/<script>([\s\S]*?)<\/script>/)[1];
@@ -21,19 +21,26 @@ test('source extraction preserves the baseline apart from explicit component del
   assert.equal(stripNotice(read('src/styles.css')), originalStyle);
   let app = stripNotice(read('src/app.js'));
   let index = read('src/index.html');
-  // Unlike verbatim extractions, the XML coordinator is reorganized into
-  // objects. Reverse only this exact, declared integration block; its behavior
-  // is checked against the original coordinator and real browser engines.
-  for (const { start, end, replacement, module } of JSON.parse(read('tests/refactors.json'))) {
-    const from = originalScript.indexOf(start), to = originalScript.indexOf(end, from);
-    assert.ok(from >= 0 && to > from);
-    assert.equal(app.split(replacement).length, 2, 'exactly one workflow adapter');
-    app = app.replace(replacement, () => originalScript.slice(from, to));
+
+  // Parsers are reorganized into classes, not copied verbatim. Each entry in
+  // tests/refactors.json declares the exact baseline block it replaces and the
+  // one-line delegation left in app.js. Reversing every declared delegation
+  // must give back the original script, so nothing else in app.js changed.
+  // Behavior is checked separately in parsers.test.cjs and the browser test.
+  for (const { module, blocks } of JSON.parse(read('tests/refactors.json'))) {
+    for (const { start, end, replacement } of blocks) {
+      const from = originalScript.indexOf(start);
+      const to = originalScript.indexOf(end, from);
+      assert.ok(from >= 0 && to > from, `baseline boundaries exist: ${start.trim()}`);
+      assert.equal(app.split(replacement).length, 2, `exactly one delegation for ${start.trim()}`);
+      app = app.replace(replacement, () => originalScript.slice(from, to));
+    }
     const tag = `<script src="${module}"></script>\n  `;
-    assert.equal(index.split(tag).length, 2);
-    assert.ok(index.indexOf(tag) < index.indexOf('<script src="app.js">'));
+    assert.equal(index.split(tag).length, 2, `exactly one loader for ${module}`);
+    assert.ok(index.indexOf(tag) < index.indexOf('<script src="app.js">'), `${module} loads before app.js`);
     index = index.replace(tag, '');
   }
+
   for (const extraction of JSON.parse(read('tests/extractions.json'))) {
     let preserved = '';
     for (const { start, end, replacement } of extraction.blocks) {

@@ -79,7 +79,7 @@ For the real-engine browser check, serve the repository on a fresh port:
 python -m http.server 8771 --bind 127.0.0.1
 ```
 
-Open `http://127.0.0.1:8771/tests/browser-regression.html` and click **Run regression**. The harness feeds File objects through the actual input change handlers, clicks Validate and the export buttons, and compares the original and working application. It restores the test origin's initial local storage between versions and afterwards. Use a fresh port to isolate existing sessions and cached scripts. This check is manual; GitHub Actions runs the Node suite and syntax checks.
+Open `http://127.0.0.1:8771/tests/browser-regression.html` and click **Run regression**. The harness feeds File objects through the actual input change handlers, clicks Validate and the export buttons, and compares the original and working application. It restores the test origin's initial local storage between versions and afterwards. Use a fresh port to isolate existing sessions and cached scripts. The same harness also runs automatically under `npm test`; GitHub Actions requires a browser and fails if one is unavailable.
 
 For a user-facing demonstration, open `/src/`, supply a local test session label if prompted, open the XML data and XSD schema from the Open controls, open the `.sch` file from Validate's rules controls, then Validate and review the three warnings. Export JSON and CSV from the findings export menu. The original page design and automatic validation behavior remain.
 
