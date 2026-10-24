@@ -73,5 +73,15 @@
         "replacement": "  function xmlIssueToResult(is) { return xmlFindingMapper.toFinding(is); }\n"
       }
     ]
+  },
+  {
+    "module": "validation/equipment-connectivity.js",
+    "blocks": [
+      {
+        "start": "  function scimChildText(",
+        "end": "  let LINE_MAP_CACHE = ",
+        "replacement": "  const equipmentConnectivity = new CimEquipmentConnectivityValidator({ isEquipment: name => SCIM_EQUIP.has(name) });\n  function runScimEquipTerminal(xmlDoc) {\n    return equipmentConnectivity.validate(xmlDoc, { ruleSource: $(\"schText\").value, enabled: () => ruleEnabled(\"SCIM-2026-EQUIP-TERMINAL\") });\n  }\n\n"
+      }
+    ]
   }
 ]

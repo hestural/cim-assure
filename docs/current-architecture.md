@@ -10,6 +10,7 @@ The original evaluation application is preserved unchanged in `baseline/cim-assu
 | `parsers/` | XML document parsing, XSD schema-model parsing and Schematron compilation, one class per file |
 | `validation/schematron-executor.js` | Execute compiled Schematron and return findings, rule metadata and match counts without reading the page |
 | `validation/xml-findings.js` | Source-line lookup and issue-to-finding mapping; shared cache stays in the page adapter |
+| `validation/equipment-connectivity.js` | Existing equipment-to-terminal check, including transformer-bank references, with explicit rule settings |
 | `xml-workflow.js` | XML validation coordinator objects; composes existing XSD and Schematron engines |
 | `csv-parser.js` | Delimiter detection and CSV row parsing, called by the existing import workflows |
 | `export-utils.js` | XML escaping, CSV cell escaping, and deterministic ZIP packaging |
@@ -36,6 +37,9 @@ flowchart LR
     MAPPER["«component» XmlFindingMapper<br/>Source lines · finding records"]
     HTML -. loads first .-> MAPPER
     APP -. source / issue .-> MAPPER
+    CONNECTIVITY["«component» EquipmentConnectivityValidator<br/>Equipment · terminal references"]
+    HTML -. loads first .-> CONNECTIVITY
+    APP -. document / rule settings .-> CONNECTIVITY
     CSV["«component» csv-parser.js<br/>Delimiter detection · row parsing"]
     APP -. calls .-> CSV
     HTML -. loads first .-> CSV
@@ -65,6 +69,8 @@ Export utilities were moved verbatim into a separate component. Existing app-lev
 
 CSV delimiter detection and row parsing are also extracted verbatim. Model construction, MiddleLink detection, validation, mapping, and UI orchestration still live in `app.js`. Most application behavior still remains in the main script.
 
-See the [bounded XML vertical slice](xml-vertical-slice.md) for object responsibilities, UML class/sequence diagrams, acceptance criteria, and explicit exclusions. The parser classes and coordinator compose existing algorithms. Schematron execution now lives in its own object and returns state explicitly. The XSD validation algorithm and SCIM connectivity check remain in `app.js`. See [Schematron execution](schematron-execution.md) for the boundary and parity checks.
+See the [bounded XML vertical slice](xml-vertical-slice.md) for object responsibilities, UML class/sequence diagrams, acceptance criteria, and explicit exclusions. The parser classes and coordinator compose existing algorithms. Schematron execution now lives in its own object and returns state explicitly. The XSD validation algorithm remains in `app.js`; the existing SCIM check delegates to `EquipmentConnectivityValidator`. See [Schematron execution](schematron-execution.md) for the boundary and parity checks.
 
 [XML finding mapping](xml-finding-mapping.md) describes the extracted mapping object and unchanged shared-cache ownership.
+
+[Equipment connectivity](equipment-connectivity.md) explains rule gating, the bank exception and browser comparisons.
