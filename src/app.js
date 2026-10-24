@@ -5285,32 +5285,15 @@ function ddlToJsonSchema(model, opts = {}) {
   }
 
   let LINE_MAP_CACHE = null, LINE_MAP_KEY = "";
+  const xmlFindingMapper = new CimXmlFindingMapper({ isEquipment: name => SCIM_EQUIP.has(name) });
   function buildLineMap(text) {
     const k = dataDocKey(text);
     if (LINE_MAP_CACHE && LINE_MAP_KEY === k) return LINE_MAP_CACHE;
-    const map = {};
-    text.split(/\n/).forEach((ln, i) => {
-      for (const m of ln.matchAll(/\bid="([^"]+)"/g)) if (!(m[1] in map)) map[m[1]] = i + 1;
-      for (const m of ln.matchAll(/\brdf:ID="([^"]+)"/g)) if (!(m[1] in map)) map[m[1]] = i + 1;
-      for (const m of ln.matchAll(/<(?:\w+:)?mRID>([^<]+)<\/(?:\w+:)?mRID>/g)) { const v = m[1].trim(); if (v && !(v in map)) map[v] = i + 1; }
-    });
-    LINE_MAP_CACHE = map; LINE_MAP_KEY = k;
-    return map;
+    LINE_MAP_CACHE = xmlFindingMapper.sourceLines(text); LINE_MAP_KEY = k;
+    return LINE_MAP_CACHE;
   }
 
-  function equipMissingMridLines(text) {
-    const lines = text.split(/\n/), stack = [], out = [];
-    for (let i = 0; i < lines.length; i++) {
-      const ln = lines[i].trim(); let m;
-      if ((m = ln.match(/^<(?:\w+:)?([A-Za-z_][\w.\-]*)(?:\s[^>]*)?>(.*?)<\/(?:\w+:)?\1>\s*$/))) {
-        if (m[1] === "mRID" && m[2].trim() === "" && stack.length && SCIM_EQUIP.has(stack[stack.length - 1])) out.push(i + 1);
-      } else if ((m = ln.match(/^<(?:\w+:)?([A-Za-z_][\w.\-]*)(?:\s[^>]*)?\/>\s*$/))) {
-        if (m[1] === "mRID" && stack.length && SCIM_EQUIP.has(stack[stack.length - 1])) out.push(i + 1);
-      } else if ((m = ln.match(/^<(?:\w+:)?([A-Za-z_][\w.\-]*)(?:\s[^>]*)?>\s*$/))) { stack.push(m[1]); }
-      else if (ln.match(/^<\/(?:\w+:)?[A-Za-z_][\w.\-]*>\s*$/)) { stack.pop(); }
-    }
-    return out;
-  }
+  function equipMissingMridLines(text) { return xmlFindingMapper.missingMridLines(text); }
 
   function detectMode(text, name) {
     const t = (text || "").slice(0, 6000);
@@ -5339,12 +5322,7 @@ function ddlToJsonSchema(model, opts = {}) {
     }
     return false;
   }
-  function xmlIssueToResult(is) {
-    const sev = is.severity === "error" ? "Violation" : is.severity === "warning" ? "Warning" : "Info";
-
-    const kind = is.family === "Schematron" ? "rule" : "structure";
-    return { severity: sev, kind, focus: is.asset || "-", focusTerm: null, path: is.ruleId || is.family, value: is.line ? "line " + is.line : "—", valueTerm: null, message: is.message };
-  }
+  function xmlIssueToResult(is) { return xmlFindingMapper.toFinding(is); }
   const xmlWorkflow = new CimXmlWorkflow.XmlValidationWorkflow({
     parseDocument: dataDoc,
     xsd: new CimXmlWorkflow.XsdValidator({

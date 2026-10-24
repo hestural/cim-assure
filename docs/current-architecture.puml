@@ -30,6 +30,9 @@ package "src/ — working application" {
   App ..> Parsers : parsing / compilation
   App ..> Executor : explicit sources / execution outcome
   Executor ..> Parsers : injected compiler
+  component "validation/xml-findings.js\nXmlFindingMapper" as Mapper
+  Page ..> Mapper : loads before app.js
+  App ..> Mapper : source / issue to finding
   Page ..> Styles : loads
   Page ..> App : loads
   Page ..> Filter : loads before app.js
