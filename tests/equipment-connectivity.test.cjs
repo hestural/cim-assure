@@ -65,8 +65,14 @@ test('connectivity findings retain identifier forms, reference precedence, order
 test('connectivity validator loads without DOM and uses its injected equipment policy', () => {
   const ctx = vm.createContext({});
   vm.runInContext(read('src/validation/equipment-connectivity.js'), ctx);
-  const validator = new ctx.CimEquipmentConnectivityValidator({ isEquipment: name => name === 'Custom' });
+  const validator = new ctx.CimEquipmentConnectivityValidator({ isEquipment: name => name === 'Custom', childText: () => '' });
   const result = validator.validate({ getElementsByTagName: () => [element('Custom', { mRID: 'custom' })] },
     { ruleSource: 'SCIM-2026', enabled: () => true });
   assert.equal(result[0].asset, 'custom');
+});
+
+test("shared child-text helper remains available to existing map and tracing callers", () => {
+  const line = source => source.split("\n").find(row => row.startsWith("  function scimChildText("));
+  assert.ok(line(read("src/app.js")));
+  assert.equal(line(read("src/app.js")), line(read("baseline/cim-assure-eval.html")));
 });

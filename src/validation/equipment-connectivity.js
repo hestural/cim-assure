@@ -4,9 +4,8 @@
  */
 (function (root) {
   "use strict";
-  function scimChildText(el, lname) { for (const c of el.children) if (c.localName === lname) return c.textContent.trim(); return ""; }
   class EquipmentConnectivityValidator {
-    constructor({ isEquipment }) { this.isEquipment = isEquipment; }
+    constructor({ isEquipment, childText }) { this.isEquipment = isEquipment; this.childText = childText; }
     validate(xmlDoc, { ruleSource, enabled }) {
       if (!/SCIM-2026|scim-2026-core-equipment-connectivity/i.test(ruleSource)) return [];
       if (!enabled()) return [];
@@ -14,13 +13,13 @@
       const refSet = new Set();
       for (const el of all) {
         if (el.localName !== "Terminal") continue;
-        const v = (el.getAttribute("conductingEquipmentId") || scimChildText(el, "conductingEquipmentId") || scimChildText(el, "Terminal.conductingEquipmentId")).trim();
+        const v = (el.getAttribute("conductingEquipmentId") || this.childText(el, "conductingEquipmentId") || this.childText(el, "Terminal.conductingEquipmentId")).trim();
         if (v) refSet.add(v);
       }
       const issues = [];
       for (const el of all) {
         if (!this.isEquipment(el.localName)) continue;
-        const mrid = (el.getAttribute("mRID") || scimChildText(el, "mRID") || scimChildText(el, el.localName + ".mRID")).trim();
+        const mrid = (el.getAttribute("mRID") || this.childText(el, "mRID") || this.childText(el, el.localName + ".mRID")).trim();
         if (!mrid || refSet.has(mrid)) continue;
         if (el.localName === "PowerTransformer") {
           let bankRef = "";

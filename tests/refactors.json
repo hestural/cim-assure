@@ -78,9 +78,9 @@
     "module": "validation/equipment-connectivity.js",
     "blocks": [
       {
-        "start": "  function scimChildText(",
+        "start": "  function runScimEquipTerminal(xmlDoc) {",
         "end": "  let LINE_MAP_CACHE = ",
-        "replacement": "  const equipmentConnectivity = new CimEquipmentConnectivityValidator({ isEquipment: name => SCIM_EQUIP.has(name) });\n  function runScimEquipTerminal(xmlDoc) {\n    return equipmentConnectivity.validate(xmlDoc, { ruleSource: $(\"schText\").value, enabled: () => ruleEnabled(\"SCIM-2026-EQUIP-TERMINAL\") });\n  }\n\n"
+        "replacement": "  const equipmentConnectivity = new CimEquipmentConnectivityValidator({ isEquipment: name => SCIM_EQUIP.has(name), childText: scimChildText });\n  function runScimEquipTerminal(xmlDoc) {\n    return equipmentConnectivity.validate(xmlDoc, { ruleSource: $(\"schText\").value, enabled: () => ruleEnabled(\"SCIM-2026-EQUIP-TERMINAL\") });\n  }\n\n"
       }
     ]
   }

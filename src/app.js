@@ -5258,7 +5258,8 @@ function ddlToJsonSchema(model, opts = {}) {
   }
 
   const SCIM_EQUIP = new Set(["ACLineSegment", "AsynchronousMachine", "Breaker", "BusbarSection", "Clamp", "ConformLoad", "Connector", "Cut", "Disconnector", "EnergyConsumer", "EnergySource", "EquivalentInjection", "ExternalNetworkInjection", "Fuse", "Ground", "GroundDisconnector", "Jumper", "Junction", "LinearShuntCompensator", "LoadBreakSwitch", "NonConformLoad", "PetersenCoil", "PowerElectronicsConnection", "PowerTransformer", "Recloser", "Sectionaliser", "SeriesCompensator", "ShuntCompensator", "StaticVarCompensator", "Switch", "SynchronousMachine", "TransformerTank"]);
-  const equipmentConnectivity = new CimEquipmentConnectivityValidator({ isEquipment: name => SCIM_EQUIP.has(name) });
+  function scimChildText(el, lname) { for (const c of el.children) if (c.localName === lname) return c.textContent.trim(); return ""; }
+  const equipmentConnectivity = new CimEquipmentConnectivityValidator({ isEquipment: name => SCIM_EQUIP.has(name), childText: scimChildText });
   function runScimEquipTerminal(xmlDoc) {
     return equipmentConnectivity.validate(xmlDoc, { ruleSource: $("schText").value, enabled: () => ruleEnabled("SCIM-2026-EQUIP-TERMINAL") });
   }
