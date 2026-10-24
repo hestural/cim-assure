@@ -43,5 +43,20 @@
         "replacement": "  const SCHEMATRON_PARSER = new CimSchematronParser(XML_PARSER, { isRuleEnabled: id => ruleEnabled(id) });\n  function compileSchematron(text, qualifyNs) { return SCHEMATRON_PARSER.compile(text, qualifyNs); }\n"
       }
     ]
+  },
+  {
+    "module": "validation/schematron-executor.js",
+    "blocks": [
+      {
+        "start": "  function ruleTitleFor(id) {",
+        "end": "\n",
+        "replacement": "  function ruleTitleFor(id, metadata = SCH_META) { const c = XSD_CATEGORIES.find(x => x.id === id); if (c) return c.title; const m = (metadata || []).find(x => x.id === id); return m ? m.title : id; }"
+      },
+      {
+        "start": "  function runSchematron(xmlDoc) {",
+        "end": "  const SCIM_EQUIP = ",
+        "replacement": "  const schematronExecutor = new CimSchematronExecutor({\n    compile: compileSchematron, parseXml: parseXmlDoc,\n    createProcessor: () => new XSLTProcessor(), outputDocument: document,\n    titleFor: ruleTitleFor\n  });\n  function runSchematron(xmlDoc) {\n    const result = schematronExecutor.run(xmlDoc, { schemaSource: $(\"xsdText\").value, ruleSource: $(\"schText\").value });\n    SCH_META = result.metadata; SCH_MATCHES = result.matches; SCH_ENABLED_IDS = result.enabledIds;\n    return result.issues;\n  }\n\n"
+      }
+    ]
   }
 ]
