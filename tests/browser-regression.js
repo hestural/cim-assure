@@ -189,8 +189,18 @@ async function exerciseApp(win, fixtures) {
   const malformedXml = await validate(win, { ...fixtures, dataText: MALFORMED.xml });
   const malformedXsd = await validate(win, { ...fixtures, xsdText: MALFORMED.xsd });
   const malformedSchematron = await validate(win, { ...fixtures, schText: MALFORMED.schematron });
+  const connectivity = [];
+  const connectivitySource = '<schema xmlns="http://purl.oclc.org/dsdl/schematron"><!-- SCIM-2026 --></schema>';
+  for (const dataText of [
+    '<Model><Breaker mRID="missing"/><PowerTransformer mRID="transformer"><TransformerBank ref="bank"/></PowerTransformer><Terminal conductingEquipmentId="bank"/></Model>',
+    '<Model><Breaker><mRID>connected</mRID></Breaker><Terminal><Terminal.conductingEquipmentId>connected</Terminal.conductingEquipmentId></Terminal></Model>',
+    '<Model/>'
+  ]) connectivity.push(await validate(win, { dataText, xsdText: '', schText: connectivitySource }));
+  const connectivityRows = connectivity[0].rows.filter(row => row.path === 'SCIM-2026-EQUIP-TERMINAL');
+  check(connectivityRows.length === 1 && connectivityRows[0].focus === 'missing', 'SCIM missing-terminal or transformer-bank behavior changed');
+  check(connectivity.slice(1).every(run => !run.rows.some(row => row.path === 'SCIM-2026-EQUIP-TERMINAL')), 'SCIM findings survived a connected or empty run');
   const recovery = await exerciseValid(win, fixtures);
-  return { parsers, valid, malformedXml, malformedXsd, malformedSchematron, recovery };
+  return { parsers, valid, malformedXml, malformedXsd, malformedSchematron, connectivity, recovery };
 }
 
 async function runRegression() {
@@ -219,6 +229,7 @@ async function runRegression() {
       equal(baseline[key], current[key], key);
       check(current[key].rows.length > 0, key + ' produced no finding');
     }
+    equal(baseline.connectivity, current.connectivity, 'SCIM connectivity and repeated-run recovery');
     const { parsers } = current;
     return {
       parsers: {
@@ -240,7 +251,7 @@ async function runRegression() {
       malformedSchematron: summarizeError(current.malformedSchematron),
       recovery: summarizeValid(current.recovery),
       comparisons: ['file input handlers and Validate/export buttons', 'DOCX builder bytes', 'four CSV model imports', 'absent rules and file input error recovery', 'parser output: XML, XSD model, compiled Schematron XSLT and metadata, including malformed input', 'all findings', 'four severity filter states', 'rule coverage', 'CSV bytes', 'JSON findings and counts',
-        'malformed XML, XSD and Schematron findings and error text', 'recovery with valid inputs'],
+        'malformed XML, XSD and Schematron findings and error text', 'SCIM connectivity and transformer-bank exception', 'recovery with valid inputs'],
       exclusions: ['CSV Generated timestamp', 'JSON run metadata', 'HTML/DOCX report rendering', 'file-picker interaction', 'large-model performance']
     };
   } finally {
