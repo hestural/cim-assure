@@ -23,6 +23,13 @@ package "src/ — working application" {
   Page ..> Workflow : loads before app.js
   App ..> Workflow : inputs / outcomes
   Workflow ..> App : existing engine adapters
+  component "parsers/\nXmlParser, XsdParser, SchematronParser" as Parsers
+  component "validation/schematron-executor.js\nSchematronExecutor" as Executor
+  Page ..> Parsers : loads before app.js
+  Page ..> Executor : loads before app.js
+  App ..> Parsers : parsing / compilation
+  App ..> Executor : explicit sources / execution outcome
+  Executor ..> Parsers : injected compiler
   Page ..> Styles : loads
   Page ..> App : loads
   Page ..> Filter : loads before app.js
@@ -37,7 +44,7 @@ end note
 
 note bottom of App
   Initial source separation, not a full modular rewrite.
-  The original validation engine remains here.
+  XSD validation and SCIM connectivity remain here.
   No input datasets were extracted from application code.
 end note
 

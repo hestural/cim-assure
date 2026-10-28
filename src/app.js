@@ -5242,22 +5242,19 @@ function ddlToJsonSchema(model, opts = {}) {
 
   setXsdRuleHooks({ enabled: ruleEnabled, title: ruleTitleFor });
 
-  function ruleTitleFor(id) { const c = XSD_CATEGORIES.find(x => x.id === id); if (c) return c.title; const m = (SCH_META || []).find(x => x.id === id); return m ? m.title : id; }
+  function ruleTitleFor(id, metadata = SCH_META) { const c = XSD_CATEGORIES.find(x => x.id === id); if (c) return c.title; const m = (metadata || []).find(x => x.id === id); return m ? m.title : id; }
 
   const SCHEMATRON_PARSER = new CimSchematronParser(XML_PARSER, { isRuleEnabled: id => ruleEnabled(id) });
   function compileSchematron(text, qualifyNs) { return SCHEMATRON_PARSER.compile(text, qualifyNs); }
+  const schematronExecutor = new CimSchematronExecutor({
+    compile: compileSchematron, parseXml: parseXmlDoc,
+    createProcessor: () => new XSLTProcessor(), outputDocument: document,
+    titleFor: ruleTitleFor
+  });
   function runSchematron(xmlDoc) {
-    try {
-
-      const xm = ($("xsdText").value || "").slice(0, 8000).match(/targetNamespace\s*=\s*["']([^"']+)["']/);
-      const { xslt, meta, enabledIds } = compileSchematron($("schText").value, xm ? xm[1] : ""); SCH_META = meta; SCH_ENABLED_IDS = enabledIds;
-      const proc = new XSLTProcessor(); proc.importStylesheet(parseXmlDoc(xslt));
-      const frag = proc.transformToFragment(xmlDoc, document); const issues = [];
-      SCH_MATCHES = {};
-      frag.querySelectorAll("matched").forEach(m => { for (const id of (m.getAttribute("ids") || "").split("|")) if (id) SCH_MATCHES[id] = (SCH_MATCHES[id] || 0) + 1; });
-      frag.querySelectorAll("finding").forEach(f => issues.push({ ruleId: f.getAttribute("id"), ruleTitle: ruleTitleFor(f.getAttribute("id")), severity: f.getAttribute("severity") || "error", family: "Schematron", asset: f.getAttribute("asset") || "-", message: f.textContent.replace(/\s+/g, " ").trim(), layer: f.getAttribute("layer") || "Business rule" }));
-      return issues;
-    } catch (e) { SCH_META = []; SCH_MATCHES = null; SCH_ENABLED_IDS = []; return [{ ruleId: "SCH-ERROR", ruleTitle: "Schematron error", severity: "error", family: "Schematron", asset: "schema", message: "Could not compile/run Schematron: " + e.message, layer: "Schematron" }]; }
+    const result = schematronExecutor.run(xmlDoc, { schemaSource: $("xsdText").value, ruleSource: $("schText").value });
+    SCH_META = result.metadata; SCH_MATCHES = result.matches; SCH_ENABLED_IDS = result.enabledIds;
+    return result.issues;
   }
 
   const SCIM_EQUIP = new Set(["ACLineSegment", "AsynchronousMachine", "Breaker", "BusbarSection", "Clamp", "ConformLoad", "Connector", "Cut", "Disconnector", "EnergyConsumer", "EnergySource", "EquivalentInjection", "ExternalNetworkInjection", "Fuse", "Ground", "GroundDisconnector", "Jumper", "Junction", "LinearShuntCompensator", "LoadBreakSwitch", "NonConformLoad", "PetersenCoil", "PowerElectronicsConnection", "PowerTransformer", "Recloser", "Sectionaliser", "SeriesCompensator", "ShuntCompensator", "StaticVarCompensator", "Switch", "SynchronousMachine", "TransformerTank"]);
