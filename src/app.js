@@ -5242,78 +5242,38 @@ function ddlToJsonSchema(model, opts = {}) {
 
   setXsdRuleHooks({ enabled: ruleEnabled, title: ruleTitleFor });
 
-  function ruleTitleFor(id) { const c = XSD_CATEGORIES.find(x => x.id === id); if (c) return c.title; const m = (SCH_META || []).find(x => x.id === id); return m ? m.title : id; }
+  function ruleTitleFor(id, metadata = SCH_META) { const c = XSD_CATEGORIES.find(x => x.id === id); if (c) return c.title; const m = (metadata || []).find(x => x.id === id); return m ? m.title : id; }
 
   const SCHEMATRON_PARSER = new CimSchematronParser(XML_PARSER, { isRuleEnabled: id => ruleEnabled(id) });
   function compileSchematron(text, qualifyNs) { return SCHEMATRON_PARSER.compile(text, qualifyNs); }
+  const schematronExecutor = new CimSchematronExecutor({
+    compile: compileSchematron, parseXml: parseXmlDoc,
+    createProcessor: () => new XSLTProcessor(), outputDocument: document,
+    titleFor: ruleTitleFor
+  });
   function runSchematron(xmlDoc) {
-    try {
-
-      const xm = ($("xsdText").value || "").slice(0, 8000).match(/targetNamespace\s*=\s*["']([^"']+)["']/);
-      const { xslt, meta, enabledIds } = compileSchematron($("schText").value, xm ? xm[1] : ""); SCH_META = meta; SCH_ENABLED_IDS = enabledIds;
-      const proc = new XSLTProcessor(); proc.importStylesheet(parseXmlDoc(xslt));
-      const frag = proc.transformToFragment(xmlDoc, document); const issues = [];
-      SCH_MATCHES = {};
-      frag.querySelectorAll("matched").forEach(m => { for (const id of (m.getAttribute("ids") || "").split("|")) if (id) SCH_MATCHES[id] = (SCH_MATCHES[id] || 0) + 1; });
-      frag.querySelectorAll("finding").forEach(f => issues.push({ ruleId: f.getAttribute("id"), ruleTitle: ruleTitleFor(f.getAttribute("id")), severity: f.getAttribute("severity") || "error", family: "Schematron", asset: f.getAttribute("asset") || "-", message: f.textContent.replace(/\s+/g, " ").trim(), layer: f.getAttribute("layer") || "Business rule" }));
-      return issues;
-    } catch (e) { SCH_META = []; SCH_MATCHES = null; SCH_ENABLED_IDS = []; return [{ ruleId: "SCH-ERROR", ruleTitle: "Schematron error", severity: "error", family: "Schematron", asset: "schema", message: "Could not compile/run Schematron: " + e.message, layer: "Schematron" }]; }
+    const result = schematronExecutor.run(xmlDoc, { schemaSource: $("xsdText").value, ruleSource: $("schText").value });
+    SCH_META = result.metadata; SCH_MATCHES = result.matches; SCH_ENABLED_IDS = result.enabledIds;
+    return result.issues;
   }
 
   const SCIM_EQUIP = new Set(["ACLineSegment", "AsynchronousMachine", "Breaker", "BusbarSection", "Clamp", "ConformLoad", "Connector", "Cut", "Disconnector", "EnergyConsumer", "EnergySource", "EquivalentInjection", "ExternalNetworkInjection", "Fuse", "Ground", "GroundDisconnector", "Jumper", "Junction", "LinearShuntCompensator", "LoadBreakSwitch", "NonConformLoad", "PetersenCoil", "PowerElectronicsConnection", "PowerTransformer", "Recloser", "Sectionaliser", "SeriesCompensator", "ShuntCompensator", "StaticVarCompensator", "Switch", "SynchronousMachine", "TransformerTank"]);
   function scimChildText(el, lname) { for (const c of el.children) if (c.localName === lname) return c.textContent.trim(); return ""; }
+  const equipmentConnectivity = new CimEquipmentConnectivityValidator({ isEquipment: name => SCIM_EQUIP.has(name), childText: scimChildText });
   function runScimEquipTerminal(xmlDoc) {
-    if (!/SCIM-2026|scim-2026-core-equipment-connectivity/i.test($("schText").value)) return [];
-    if (!ruleEnabled("SCIM-2026-EQUIP-TERMINAL")) return [];
-    const all = xmlDoc.getElementsByTagName("*");
-    const refSet = new Set();
-    for (const el of all) {
-      if (el.localName !== "Terminal") continue;
-      const v = (el.getAttribute("conductingEquipmentId") || scimChildText(el, "conductingEquipmentId") || scimChildText(el, "Terminal.conductingEquipmentId")).trim();
-      if (v) refSet.add(v);
-    }
-    const issues = [];
-    for (const el of all) {
-      if (!SCIM_EQUIP.has(el.localName)) continue;
-      const mrid = (el.getAttribute("mRID") || scimChildText(el, "mRID") || scimChildText(el, el.localName + ".mRID")).trim();
-      if (!mrid || refSet.has(mrid)) continue;
-      if (el.localName === "PowerTransformer") {
-        let bankRef = "";
-        for (const c of el.children) if (c.localName === "TransformerBank") { bankRef = (c.getAttribute("ref") || c.textContent).trim(); break; }
-        if (bankRef && refSet.has(bankRef)) continue;
-      }
-      issues.push({ ruleId: "SCIM-2026-EQUIP-TERMINAL", ruleTitle: "Equipment referenced by a Terminal", severity: "error", family: "Schematron", asset: mrid, message: el.localName + " " + mrid + " is not referenced by any Terminal.conductingEquipmentId.", layer: "Business rule" });
-    }
-    return issues;
+    return equipmentConnectivity.validate(xmlDoc, { ruleSource: $("schText").value, enabled: () => ruleEnabled("SCIM-2026-EQUIP-TERMINAL") });
   }
 
   let LINE_MAP_CACHE = null, LINE_MAP_KEY = "";
+  const xmlFindingMapper = new CimXmlFindingMapper({ isEquipment: name => SCIM_EQUIP.has(name) });
   function buildLineMap(text) {
     const k = dataDocKey(text);
     if (LINE_MAP_CACHE && LINE_MAP_KEY === k) return LINE_MAP_CACHE;
-    const map = {};
-    text.split(/\n/).forEach((ln, i) => {
-      for (const m of ln.matchAll(/\bid="([^"]+)"/g)) if (!(m[1] in map)) map[m[1]] = i + 1;
-      for (const m of ln.matchAll(/\brdf:ID="([^"]+)"/g)) if (!(m[1] in map)) map[m[1]] = i + 1;
-      for (const m of ln.matchAll(/<(?:\w+:)?mRID>([^<]+)<\/(?:\w+:)?mRID>/g)) { const v = m[1].trim(); if (v && !(v in map)) map[v] = i + 1; }
-    });
-    LINE_MAP_CACHE = map; LINE_MAP_KEY = k;
-    return map;
+    LINE_MAP_CACHE = xmlFindingMapper.sourceLines(text); LINE_MAP_KEY = k;
+    return LINE_MAP_CACHE;
   }
 
-  function equipMissingMridLines(text) {
-    const lines = text.split(/\n/), stack = [], out = [];
-    for (let i = 0; i < lines.length; i++) {
-      const ln = lines[i].trim(); let m;
-      if ((m = ln.match(/^<(?:\w+:)?([A-Za-z_][\w.\-]*)(?:\s[^>]*)?>(.*?)<\/(?:\w+:)?\1>\s*$/))) {
-        if (m[1] === "mRID" && m[2].trim() === "" && stack.length && SCIM_EQUIP.has(stack[stack.length - 1])) out.push(i + 1);
-      } else if ((m = ln.match(/^<(?:\w+:)?([A-Za-z_][\w.\-]*)(?:\s[^>]*)?\/>\s*$/))) {
-        if (m[1] === "mRID" && stack.length && SCIM_EQUIP.has(stack[stack.length - 1])) out.push(i + 1);
-      } else if ((m = ln.match(/^<(?:\w+:)?([A-Za-z_][\w.\-]*)(?:\s[^>]*)?>\s*$/))) { stack.push(m[1]); }
-      else if (ln.match(/^<\/(?:\w+:)?[A-Za-z_][\w.\-]*>\s*$/)) { stack.pop(); }
-    }
-    return out;
-  }
+  function equipMissingMridLines(text) { return xmlFindingMapper.missingMridLines(text); }
 
   function detectMode(text, name) {
     const t = (text || "").slice(0, 6000);
@@ -5342,12 +5302,7 @@ function ddlToJsonSchema(model, opts = {}) {
     }
     return false;
   }
-  function xmlIssueToResult(is) {
-    const sev = is.severity === "error" ? "Violation" : is.severity === "warning" ? "Warning" : "Info";
-
-    const kind = is.family === "Schematron" ? "rule" : "structure";
-    return { severity: sev, kind, focus: is.asset || "-", focusTerm: null, path: is.ruleId || is.family, value: is.line ? "line " + is.line : "—", valueTerm: null, message: is.message };
-  }
+  function xmlIssueToResult(is) { return xmlFindingMapper.toFinding(is); }
   const xmlWorkflow = new CimXmlWorkflow.XmlValidationWorkflow({
     parseDocument: dataDoc,
     xsd: new CimXmlWorkflow.XsdValidator({

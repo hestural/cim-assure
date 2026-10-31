@@ -5,7 +5,7 @@
   "description": "Incremental modernization of the supplied CIM Assure evaluation build",
   "scripts": {
     "test": "node --test tests/*.test.cjs",
-    "check": "node --check src/app.js && node --check src/findings-filter.js && node --check src/export-utils.js && node --check tests/browser-regression.js && node --check src/csv-parser.js && node --check src/xml-workflow.js && node --check src/parsers/xml-parser.js && node --check src/parsers/xsd-parser.js && node --check src/parsers/schematron-parser.js && node --check tools/serve.cjs",
+    "check": "node --check src/app.js && node --check src/findings-filter.js && node --check src/export-utils.js && node --check tests/browser-regression.js && node --check src/csv-parser.js && node --check src/xml-workflow.js && node --check src/parsers/xml-parser.js && node --check src/parsers/xsd-parser.js && node --check src/parsers/schematron-parser.js && node --check src/validation/schematron-executor.js && node --check src/validation/xml-findings.js && node --check src/validation/equipment-connectivity.js && node --check tools/serve.cjs",
     "start": "node tools/serve.cjs"
   },
   "engines": {

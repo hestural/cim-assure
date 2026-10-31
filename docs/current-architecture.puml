@@ -23,6 +23,19 @@ package "src/ — working application" {
   Page ..> Workflow : loads before app.js
   App ..> Workflow : inputs / outcomes
   Workflow ..> App : existing engine adapters
+  component "parsers/\nXmlParser, XsdParser, SchematronParser" as Parsers
+  component "validation/schematron-executor.js\nSchematronExecutor" as Executor
+  Page ..> Parsers : loads before app.js
+  Page ..> Executor : loads before app.js
+  App ..> Parsers : parsing / compilation
+  App ..> Executor : explicit sources / execution outcome
+  Executor ..> Parsers : injected compiler
+  component "validation/xml-findings.js\nXmlFindingMapper" as Mapper
+  Page ..> Mapper : loads before app.js
+  App ..> Mapper : source / issue to finding
+  component "validation/equipment-connectivity.js\nEquipmentConnectivityValidator" as Connectivity
+  Page ..> Connectivity : loads before app.js
+  App ..> Connectivity : document / rule settings
   Page ..> Styles : loads
   Page ..> App : loads
   Page ..> Filter : loads before app.js
@@ -37,7 +50,7 @@ end note
 
 note bottom of App
   Initial source separation, not a full modular rewrite.
-  The original validation engine remains here.
+  XSD validation remains here; SCIM uses an adapter.
   No input datasets were extracted from application code.
 end note
 

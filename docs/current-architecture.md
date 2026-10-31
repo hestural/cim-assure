@@ -1,12 +1,16 @@
 # Current architecture — incremental modernization
 
-The original evaluation application is preserved unchanged in `baseline/cim-assure-eval.html`. The working application under `src/` has seven files, but most behavior still lives together in `app.js`. This is the first step of source separation, not a completed feature-by-feature modularization.
+The original evaluation application is preserved unchanged in `baseline/cim-assure-eval.html`. The working application separates the XML workflow, parsers and Schematron execution into explicit objects. Most other behavior remains in `app.js`, so the modernization stays within the selected XML slice.
 
 | File | Current responsibility |
 | --- | --- |
 | `index.html` | Page markup, embedded RDF worker source, evaluation expiry script, script/style loading |
 | `styles.css` | Original stylesheet and embedded font |
 | `app.js` | Most original application logic: parsing, validation, rule packs, state, UI, storage, and exports |
+| `parsers/` | XML document parsing, XSD schema-model parsing and Schematron compilation, one class per file |
+| `validation/schematron-executor.js` | Execute compiled Schematron and return findings, rule metadata and match counts without reading the page |
+| `validation/xml-findings.js` | Source-line lookup and issue-to-finding mapping; shared cache stays in the page adapter |
+| `validation/equipment-connectivity.js` | Existing equipment-to-terminal check, including transformer-bank references, with explicit rule settings |
 | `xml-workflow.js` | XML validation coordinator objects; composes existing XSD and Schematron engines |
 | `csv-parser.js` | Delimiter detection and CSV row parsing, called by the existing import workflows |
 | `export-utils.js` | XML escaping, CSV cell escaping, and deterministic ZIP packaging |
@@ -23,6 +27,19 @@ flowchart LR
     APP -. inputs / outcomes .-> WORKFLOW
     WORKFLOW -. reuses engines .-> APP
     HTML -. loads first .-> WORKFLOW
+    PARSERS["«component» parsers/<br/>XML · XSD · Schematron"]
+    EXECUTOR["«component» SchematronExecutor<br/>Execution outcomes"]
+    HTML -. loads first .-> PARSERS
+    HTML -. loads first .-> EXECUTOR
+    APP -. calls .-> PARSERS
+    APP -. sources / outcomes .-> EXECUTOR
+    EXECUTOR -. injected compiler .-> PARSERS
+    MAPPER["«component» XmlFindingMapper<br/>Source lines · finding records"]
+    HTML -. loads first .-> MAPPER
+    APP -. source / issue .-> MAPPER
+    CONNECTIVITY["«component» EquipmentConnectivityValidator<br/>Equipment · terminal references"]
+    HTML -. loads first .-> CONNECTIVITY
+    APP -. document / rule settings .-> CONNECTIVITY
     CSV["«component» csv-parser.js<br/>Delimiter detection · row parsing"]
     APP -. calls .-> CSV
     HTML -. loads first .-> CSV
@@ -50,6 +67,10 @@ The user supplied `Data.zip`, containing `RiskResult.xsd`, `sce-riskresult-redfl
 
 Export utilities were moved verbatim into a separate component. Existing app-level entry points delegate to it; report composition stays in `app.js`. Source integrity tests reconstruct the entire original script and HTML after reversing declared delegations, and independently check the extracted bodies against the baseline.
 
-CSV delimiter detection and row parsing are also extracted verbatim. Model construction, MiddleLink detection, validation, mapping, and UI orchestration still live in `app.js`. The seven files are not seven equally sized layers: most application behavior remains in the main script.
+CSV delimiter detection and row parsing are also extracted verbatim. Model construction, MiddleLink detection, validation, mapping, and UI orchestration still live in `app.js`. Most application behavior still remains in the main script.
 
-See the [bounded XML vertical slice](xml-vertical-slice.md) for object responsibilities, UML class/sequence diagrams, acceptance criteria, and explicit exclusions. Only the XML coordinator is newly reorganized; the actual validation engines remain in `app.js`.
+See the [bounded XML vertical slice](xml-vertical-slice.md) for object responsibilities, UML class/sequence diagrams, acceptance criteria, and explicit exclusions. The parser classes and coordinator compose existing algorithms. Schematron execution now lives in its own object and returns state explicitly. The XSD validation algorithm remains in `app.js`; the existing SCIM check delegates to `EquipmentConnectivityValidator`. See [Schematron execution](schematron-execution.md) for the boundary and parity checks.
+
+[XML finding mapping](xml-finding-mapping.md) describes the extracted mapping object and unchanged shared-cache ownership.
+
+[Equipment connectivity](equipment-connectivity.md) explains rule gating, the bank exception and browser comparisons.

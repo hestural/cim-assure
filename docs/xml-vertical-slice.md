@@ -4,7 +4,7 @@
 
 Demonstrate one working end-to-end workflow using the supplied RiskResult files: load XML data, load its XSD and Schematron rules, validate, review/filter findings, and export JSON or CSV. Modernize the coordinator shallowly while reusing the existing engines and screens. This is the project lead's chosen implementation of the client's broad request, not a claim that the client supplied detailed acceptance criteria.
 
-This does not require an 80% rewrite. The new object boundary covers XML validation orchestration. File loading, parsing caches, XSD/Schematron execution, findings rendering, filtering, provenance, persistence and report formatting remain connected through their existing functions. RDF/SHACL, tabular imports, maps, the embedded worker and evaluation checks are outside the new refactor.
+This does not require an 80% rewrite. The new object boundary covers XML validation orchestration. File loading, parsing caches, findings rendering, filtering, provenance, persistence and report formatting remain connected through their existing functions. Schematron execution now has an explicit outcome boundary described in [Schematron execution](schematron-execution.md). RDF/SHACL, tabular imports, maps, the embedded worker and evaluation checks are outside the new refactor.
 
 ## Object responsibilities
 
@@ -87,6 +87,6 @@ The harness captures generated download blobs; it does not test the OS file choo
 
 ## Review boundary
 
-The slice changes the existing XML coordinator and adds `src/xml-workflow.js`; it does not replace either engine. `tests/refactors.json` records the exact new adapter, while `tests/extractions.json` continues to describe earlier verbatim extractions. Read the new module, adapter, differential tests and this scope together.
+The slice reorganizes the XML coordinator, parsers and Schematron execution adapter without replacing the original validation algorithms. `tests/refactors.json` records the exact new adapter, while `tests/extractions.json` continues to describe earlier verbatim extractions. Read the new module, adapter, differential tests and this scope together.
 
 Earlier PRs #3 and #4 were merged into intermediate branches after their predecessors had been merged. The delivery PR targets `main` and carries those already-reviewed export/CSV changes forward as well. Nothing is merged automatically.

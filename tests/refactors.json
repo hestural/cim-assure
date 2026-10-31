@@ -43,5 +43,45 @@
         "replacement": "  const SCHEMATRON_PARSER = new CimSchematronParser(XML_PARSER, { isRuleEnabled: id => ruleEnabled(id) });\n  function compileSchematron(text, qualifyNs) { return SCHEMATRON_PARSER.compile(text, qualifyNs); }\n"
       }
     ]
+  },
+  {
+    "module": "validation/schematron-executor.js",
+    "blocks": [
+      {
+        "start": "  function ruleTitleFor(id) {",
+        "end": "\n",
+        "replacement": "  function ruleTitleFor(id, metadata = SCH_META) { const c = XSD_CATEGORIES.find(x => x.id === id); if (c) return c.title; const m = (metadata || []).find(x => x.id === id); return m ? m.title : id; }"
+      },
+      {
+        "start": "  function runSchematron(xmlDoc) {",
+        "end": "  const SCIM_EQUIP = ",
+        "replacement": "  const schematronExecutor = new CimSchematronExecutor({\n    compile: compileSchematron, parseXml: parseXmlDoc,\n    createProcessor: () => new XSLTProcessor(), outputDocument: document,\n    titleFor: ruleTitleFor\n  });\n  function runSchematron(xmlDoc) {\n    const result = schematronExecutor.run(xmlDoc, { schemaSource: $(\"xsdText\").value, ruleSource: $(\"schText\").value });\n    SCH_META = result.metadata; SCH_MATCHES = result.matches; SCH_ENABLED_IDS = result.enabledIds;\n    return result.issues;\n  }\n\n"
+      }
+    ]
+  },
+  {
+    "module": "validation/xml-findings.js",
+    "blocks": [
+      {
+        "start": "  function buildLineMap(text) {",
+        "end": "  function detectMode(text, name) {",
+        "replacement": "  const xmlFindingMapper = new CimXmlFindingMapper({ isEquipment: name => SCIM_EQUIP.has(name) });\n  function buildLineMap(text) {\n    const k = dataDocKey(text);\n    if (LINE_MAP_CACHE && LINE_MAP_KEY === k) return LINE_MAP_CACHE;\n    LINE_MAP_CACHE = xmlFindingMapper.sourceLines(text); LINE_MAP_KEY = k;\n    return LINE_MAP_CACHE;\n  }\n\n  function equipMissingMridLines(text) { return xmlFindingMapper.missingMridLines(text); }\n\n"
+      },
+      {
+        "start": "  function xmlIssueToResult(is) {",
+        "end": "  function runXmlValidation() {",
+        "replacement": "  function xmlIssueToResult(is) { return xmlFindingMapper.toFinding(is); }\n"
+      }
+    ]
+  },
+  {
+    "module": "validation/equipment-connectivity.js",
+    "blocks": [
+      {
+        "start": "  function runScimEquipTerminal(xmlDoc) {",
+        "end": "  let LINE_MAP_CACHE = ",
+        "replacement": "  const equipmentConnectivity = new CimEquipmentConnectivityValidator({ isEquipment: name => SCIM_EQUIP.has(name), childText: scimChildText });\n  function runScimEquipTerminal(xmlDoc) {\n    return equipmentConnectivity.validate(xmlDoc, { ruleSource: $(\"schText\").value, enabled: () => ruleEnabled(\"SCIM-2026-EQUIP-TERMINAL\") });\n  }\n\n"
+      }
+    ]
   }
 ]
