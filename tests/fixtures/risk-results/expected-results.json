@@ -53,7 +53,7 @@
         "rule": "XML-PARSE",
         "severity": "Violation",
         "focus": "document",
-        "messagePattern": "Opening and ending tag mismatch"
+        "messagePattern": "Opening and ending tag mismatch|Unexpected closing tag"
       }
     ],
     "errorShownIn": [
